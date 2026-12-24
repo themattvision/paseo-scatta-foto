@@ -21,3 +21,6 @@ Matteo usa PASEO WEB da un suo computer, non l'app desktop del Mac mini (il daem
 
 ## Verificare la UI a vista
 Aside non apre `file://`. Per screenshottare un mock, servilo su localhost (`python3 -m http.server`) e usa `aside repl` (`openTab`, `page.screenshot`, `--json`, poi decodifica il base64).
+
+## Distribuzione su tutti i computer
+Il plugin è nell'elenco condiviso `paseo-setup/plugins.json` (24 dic 2026), quindi si installa da solo su ogni computer di Matteo. L'elenco si rigenera SOLO sul Mac principale (mzmac) con `genera-elenco.py`, che legge i plugin installati lì: perciò il plugin deve restare installato su mzmac, altrimenti un rigenera futuro lo toglie. Per modificarlo e ridistribuirlo: push su `main`, poi su ogni host `aggiorna-da-solo.sh` (Mac/VPS) o il task `Paseo Setup Plugin` (Windows).
