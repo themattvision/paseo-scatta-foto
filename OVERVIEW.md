@@ -1,29 +1,9 @@
-<!--
-OVERVIEW.md is required to list your plugin in the registry. Keep it beside
-paseo-plugin.json in your repository at the pinned commit and in your npm package.
-Replace this comment with useful facts before publishing.
+Scatta foto adds a Foto button above the Paseo composer. Press it to open a small camera panel, take a photo with your device camera, and either send it straight to the agent or drop the photo file into the message you are writing.
 
-This overview is for people choosing a plugin in Paseo, on the plugin page under
-its install command. README assumes a GitHub audience and includes technical
-details, installation instructions, and badges. Long, AI-generated READMEs leave
-people reading past that material to understand what the plugin does.
+The camera runs in the browser or app where you are using Paseo, through the normal camera permission your browser asks for the first time. When more than one camera is available you can choose it from a menu or flip between front and back, and there is an optional three second self timer that is off by default. A shutter sound and a short flash play at the moment the photo is taken.
 
-Write these parts in order, including only what helps someone decide to install:
+Send puts the photo into the agent conversation right away. Attach saves the photo on the daemon host and writes its file path into your current message, the same way a dragged file does, so you can add your own words around it.
 
-1. Describe what your plugin is and does in plain terms first.
-2. Explain how it works only when it is not obvious.
-3. Explain setup when needed: settings, accounts, tokens, providers, tools, or
-   other plugins. Include applicable daemon version and operating system
-   requirements. Setup guidance is allowed; installation instructions are not.
-4. Explain capabilities and settings worth understanding, what each option does,
-   what the plugin reads or sends and where, permissions, and known limits.
+Photos are captured locally by your camera. When you choose Send or Attach the image is written to a folder inside your home directory on the daemon host, and for Send it is handed to the agent so it can see it. The plugin uploads nothing to any third party.
 
-Length follows complexity; a theme needs one paragraph. Choose headings only
-when they help. Use sentence case and plain factual language, with no em dashes.
-Omit installation commands, badges, changelog, contributing or license sections,
-marketing, and unsupported claims. Avoid implementation filler such as empty
-cleanup functions, theme-token field lists, or lists of absent features.
-
-To translate the overview, add a whole copy beside this file named for the
-language, such as OVERVIEW.zh-CN.md. Readers in that language see it instead.
--->
+It needs Paseo 0.21.1 or later and no account or token. Since it relies on a real camera and its permission, it is useful on a laptop, phone, or tablet rather than a headless server.

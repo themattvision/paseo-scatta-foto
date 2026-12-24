@@ -2,6 +2,10 @@
   "name": "paseo-scatta-foto",
   "private": true,
   "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/themattvision/paseo-scatta-foto.git"
+  },
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -12,7 +16,8 @@
     "index.server.tsx",
     "client/",
     "server/",
-    "shared/"
+    "shared/",
+    "assets/"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit"
