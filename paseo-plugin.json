@@ -1,11 +1,11 @@
 {
   "id": "paseo-scatta-foto",
-  "name": "Take a photo or video",
+  "name": "Instant Photo & Video Uploader",
   "description": "Take a photo or record a video with your camera from the Paseo composer, then send it to the agent or attach it to your message.",
   "media": ["https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@ae0b7f3e57935b9f275d5ffafc16a4254a7b8095/assets/trailer-en.mp4", "assets/photo-en.jpg", "assets/video-en.jpg"],
   "translations": {
     "it": {
-      "name": "Scatta foto e video",
+      "name": "Foto e video istantanei",
       "description": "Scatta una foto o registra un video con la fotocamera dal composer di Paseo, poi mandalo all'agente o allegalo al messaggio.",
       "media": ["https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@ae0b7f3e57935b9f275d5ffafc16a4254a7b8095/assets/trailer-en.mp4", "assets/photo-it.jpg", "assets/video-it.jpg"]
     }
