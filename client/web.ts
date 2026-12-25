@@ -390,8 +390,7 @@ export async function apriFotocamera({ t, carica, invia, allega }: Azioni): Prom
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
+    // Solo l'anteprima dal vivo è specchiata: il file esce dritto, così l'agente legge le scritte.
     ctx.drawImage(video, 0, 0, w, h);
     anteprima.src = canvas.toDataURL("image/png");
     const blob = await new Promise<any>((ok) => canvas.toBlob(ok, "image/png"));

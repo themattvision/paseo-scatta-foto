@@ -13,7 +13,7 @@ Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al
 ## Video (25 dic 2026)
 - `MediaRecorder`, mp4 con AAC dove si può (Chrome da solo mette Opus nell'mp4), altrimenti webm. Massimo due minuti, circa 60 MB.
 - Il microfono si chiede solo in modalità Video. Se manca, il video parte senza audio e il pannello lo dice.
-- L'anteprima è specchiata, il video salvato no. La foto salvata invece resta specchiata come l'anteprima.
+- Solo l'anteprima dal vivo è specchiata. Foto e video si salvano dritti, così l'agente legge le scritte (decisione di Matteo, 25 dic 2026).
 
 ## Decisioni di Matteo (24 dic 2026)
 - Selettore Foto e Video in testata, scatto rosso per il video (25 dic 2026).
@@ -40,4 +40,4 @@ Aside non apre `file://`. Per screenshottare un mock, servilo su localhost (`pyt
 Il plugin è nell'elenco condiviso `paseo-setup/plugins.json` (24 dic 2026), quindi si installa da solo su ogni computer di Matteo. L'elenco si rigenera SOLO sul Mac principale (mzmac) con `genera-elenco.py`, che legge i plugin installati lì: perciò il plugin deve restare installato su mzmac, altrimenti un rigenera futuro lo toglie. Per modificarlo e ridistribuirlo: push su `main`, poi su ogni host `aggiorna-da-solo.sh` (Mac/VPS) o il task `Paseo Setup Plugin` (Windows).
 
 ## Registro ufficiale dei plugin
-Scheda `themattvision/scatta-foto`, revisione in https://github.com/getpaseo/plugins/pull/7190. Gli screenshot di `media` sono in inglese, quelli italiani in `translations.it`. Il registro fissa un commit, quindi ogni versione nuova va segnalata lì.
+Scheda `themattvision/scatta-foto`, approvata e online dal 25 dicembre 2026 (https://github.com/getpaseo/plugins/pull/7190). Gli screenshot di `media` sono in inglese, quelli italiani in `translations.it`. Il registro fissa un commit, quindi ogni versione nuova va segnalata lì.
