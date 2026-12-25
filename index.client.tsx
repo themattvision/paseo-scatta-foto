@@ -35,8 +35,8 @@ function FotoPill({ agentId, openPopover }: PluginComposerPillItemProps) {
     },
   };
   const mostra = (iniziale: Scatto, daFile: boolean, ancora: () => Promise<Scatto | null>) =>
-    openPopover(({ theme, close }) => (
-      <Anteprima {...{ theme, close, iniziale, azioni, daFile, ancora }} />
+    openPopover(({ theme, layout, close }) => (
+      <Anteprima {...{ theme, close, compatto: layout.compact, iniziale, azioni, daFile, ancora }} />
     ));
   const apri = async (modo: Modo) => {
     try {

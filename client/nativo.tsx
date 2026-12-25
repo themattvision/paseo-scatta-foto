@@ -184,11 +184,13 @@ export function Anteprima({
   azioni,
   daFile,
   ancora,
+  compatto,
 }: {
   theme: Theme;
   close: () => void;
   iniziale: Scatto;
   azioni: Azioni;
+  compatto: boolean;
   daFile: boolean;
   /** Rifà lo scatto o fa scegliere un altro file. */
   ancora: () => Promise<Scatto | null>;
@@ -252,7 +254,7 @@ export function Anteprima({
   const senzaAnteprima = scatto.video || !scatto.rapporto;
   const altezza = senzaAnteprima ? 180 : Math.min(300, largo ? largo / scatto.rapporto : 300);
   return (
-    <View style={{ padding: 16, gap: 8 }}>
+    <View style={{ padding: 16, gap: 8, minWidth: compatto ? undefined : 380 }}>
       <Animated.View
         onLayout={(e) => setLargo(e.nativeEvent.layout.width)}
         style={{

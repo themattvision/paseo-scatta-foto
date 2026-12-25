@@ -1,4 +1,4 @@
-This plugin adds two icon buttons above the Paseo composer, a camera for photos and a video camera for videos. Press one to open the camera in that mode, take a photo or record a video, and either send it straight to the agent or drop the file into the message you are writing. Without it you take the picture on another device and move the file over yourself.
+This plugin adds three icon buttons above the Paseo composer. The camera takes a photo, the video camera records a video, and the upload button picks a photo or video you already have. Then either send it straight to the agent or drop the file into the message you are writing. Without it you take the picture on another device and move the file over yourself.
 
 The camera runs in the browser where you are using Paseo. The browser asks for the camera the first time, and for the microphone the first time you use video. If there is no microphone the video is recorded without sound. When more than one camera is available you can choose it from a menu or flip between them. An optional three second timer is off by default.
 
@@ -10,4 +10,4 @@ Files are written on the daemon host, in `File Temporanei Agenti AI/scatta-foto/
 
 It needs Paseo 0.21.1 or later and no account or token. It works in Paseo on the web, on a computer or in a phone browser, and in the Paseo mobile apps. The Paseo desktop app does not grant camera access, so the panel tells you to open Paseo in the browser. The interface is in English and Italian.
 
-In the mobile apps each button opens the phone's own camera, one for photos and one for videos. A preview then lets you retake, attach or send. Photos are JPEG files and videos are 720p MP4 on iPhone. A file over 200 MB is refused. The plugin uses the camera module that ships inside the Paseo app, and the buttons stay hidden in an app build without it.
+In the mobile apps the first two buttons open the phone's own camera and the third opens the photo library. A preview then lets you retake, attach or send. Photos are JPEG files and videos are 720p MP4 on iPhone. An uploaded file or a phone recording over 200 MB is refused. The plugin uses the camera module that ships inside the Paseo app, and the buttons stay hidden in an app build without it.

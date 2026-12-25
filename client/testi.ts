@@ -1,7 +1,7 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
 
 const en = {
-  pillola: "Camera",
+  pillola: "Photo and video",
   apriFoto: "Take a photo",
   apriVideo: "Record a video",
   apriCarica: "Upload a photo or video",
@@ -41,7 +41,7 @@ const en = {
 };
 
 const it: Record<keyof typeof en, string> = {
-  pillola: "Fotocamera",
+  pillola: "Foto e video",
   apriFoto: "Scatta una foto",
   apriVideo: "Registra un video",
   apriCarica: "Carica una foto o un video",
