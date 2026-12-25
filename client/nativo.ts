@@ -1,5 +1,6 @@
 import { Alert, Linking } from "react-native";
-import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
+import { eFoto, tipoDaNome } from "../shared/scatto";
+import type { Scelto } from "./carica";
 import type { Chiave } from "./testi";
 
 // Fotocamera e libreria nell'app del telefono. I plugin non possono importare moduli nativi, ma
@@ -10,12 +11,6 @@ const picker = () => g.expo?.modules?.ExponentImagePicker;
 export const fotocameraNativa = () => typeof picker()?.launchCameraAsync === "function";
 
 export type Modo = "foto" | "video";
-/** Un file scelto o appena scattato, non ancora caricato. */
-export type Scelto = { uri: string; tipo: TipoFile };
-export type Pezzo = { id: string; tipo: TipoFile; primo: boolean; base64: string };
-
-const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
-const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
 // Alleggerire senza rimpicciolire (scelta di Matteo). Il preset 3 dà un MP4 alla risoluzione originale, con
 // peso quasi uguale: a pari risoluzione iOS non sa fare di meglio (28,2 MB prima e dopo, 35,6 in HEVC).
@@ -72,61 +67,3 @@ export async function scattaNativo(t: (c: Chiave) => string, modo: Modo): Promis
 /** Apre la libreria del telefono. Il selettore di sistema non chiede nessun permesso. */
 export const scegliNativo = async (): Promise<Scelto | null> =>
   leggi(await picker().launchImageLibraryAsync({ mediaTypes: ["images", "videos"], ...QUALITA }));
-
-/** XMLHttpRequest e non fetch, perché su file:// funziona sia su iOS sia su Android. */
-const leggiFile = (uri: string) =>
-  new Promise<any>((ok, no) => {
-    const r = new g.XMLHttpRequest();
-    r.onload = () => (r.response?.size > 0 ? ok(r.response) : no(new Error("file vuoto")));
-    r.onerror = () => no(new Error("file illeggibile"));
-    r.responseType = "blob";
-    r.open("GET", uri);
-    r.send();
-  });
-
-const inBase64 = (blob: any) =>
-  new Promise<string>((ok, no) => {
-    const f = new g.FileReader();
-    f.onload = () => ok(String(f.result).split(",")[1] ?? "");
-    f.onerror = () => no(f.error);
-    f.readAsDataURL(blob);
-  });
-
-/** Un errore già scritto per la persona, da mostrare così com'è. */
-export class Avviso extends Error {
-  constructor(readonly chiave: Chiave) {
-    super(chiave);
-  }
-}
-
-/** Carica un file a pezzi e torna il suo percorso sul computer. `avanza` riceve da 0 a 100, `butta` toglie il pezzo già arrivato. */
-export async function caricaFile(
-  { uri, tipo }: Scelto,
-  carica: (pezzo: Pezzo) => Promise<string>,
-  butta: (file: Pick<Pezzo, "id" | "tipo">) => Promise<unknown>,
-  avanza: (percento: number) => void,
-  vivo: () => boolean,
-): Promise<string> {
-  avanza(0);
-  const blob = await leggiFile(uri);
-  try {
-    if (blob.size > MASSIMO) throw new Avviso("troppoGrande");
-    const id = Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
-    try {
-      let path = "";
-      for (let da = 0; da < blob.size; da += PEZZO) {
-        const pezzo = blob.slice(da, Math.min(da + PEZZO, blob.size));
-        path = await carica({ id, tipo, primo: da === 0, base64: await inBase64(pezzo) });
-        if (!vivo()) throw new Avviso("interrotto");
-        avanza(Math.min(100, Math.round(((da + PEZZO) / blob.size) * 100)));
-      }
-      return path;
-    } catch (e) {
-      // Annullato o caduto a metà: sul computer non deve restare un file rotto.
-      void butta({ id, tipo }).catch(() => {});
-      throw e;
-    }
-  } finally {
-    blob.close?.();
-  }
-}

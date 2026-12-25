@@ -1,23 +1,22 @@
 import { Platform } from "react-native";
 import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
-import { type Scelto } from "./nativo";
+import { caricaFile, type Scelto } from "./carica";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
 type File = { id: string; tipo: TipoFile };
 
-// Callback verso il client del plugin. carica manda un pezzo e torna il percorso del file sul daemon,
+// Callback verso il client del plugin. carica e butta servono a caricaFile,
 // poi invia lo consegna subito all'agente, allega incolla il percorso nel messaggio.
 export type Azioni = {
   modo: "foto" | "video"; // quello con cui si apre, poi si cambia dal selettore
   t: (chiave: Chiave) => string;
-  carica: (pezzo: File & { primo: boolean; base64: string }) => Promise<string>;
+  carica: Parameters<typeof caricaFile>[1];
+  butta: Parameters<typeof caricaFile>[2];
   invia: (file: File) => Promise<void>;
   allega: (path: string) => Promise<void>;
 };
 
-// Multiplo di 3, così ogni pezzo in base64 si decodifica da solo.
-const PEZZO = 768 * 1024;
 // shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
 const DURATA_MAX = 120;
 
@@ -65,7 +64,7 @@ export function scegliDaWeb(): Promise<Scelto | null> {
 }
 
 // Fotocamera come pannello raccolto al centro, sopra la chat.
-export async function apriFotocamera({ modo: iniziale, t, carica, invia, allega }: Azioni): Promise<void> {
+export async function apriFotocamera({ modo: iniziale, t, carica, butta, invia, allega }: Azioni): Promise<void> {
   if (Platform.OS !== "web") return;
   const g = globalThis as any;
   const d = g.document;
@@ -567,36 +566,28 @@ export async function apriFotocamera({ modo: iniziale, t, carica, invia, allega 
     modoScatto();
   });
 
-  const inBase64 = (blob: any) =>
-    new Promise<string>((ok, no) => {
-      const f = new g.FileReader();
-      f.onload = () => ok(String(f.result).split(",")[1] ?? "");
-      f.onerror = () => no(f.error);
-      f.readAsDataURL(blob);
-    });
-
   const consegna = async (azione: "allega" | "invia") => {
     if (!scatto) return;
     const { blob, tipo } = scatto;
     const bottoni = [btnRifai, btnAllega, btnInvia];
     bottoni.forEach((b) => (b.disabled = true));
-    const file = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0"), tipo };
     const mio = giro;
+    const uri = g.URL.createObjectURL(blob);
     try {
-      let path = "";
-      for (let da = 0; da < blob.size; da += PEZZO) {
-        msg.textContent = t("carico") + " " + Math.round((da / blob.size) * 100) + "%";
-        path = await carica({ ...file, primo: da === 0, base64: await inBase64(blob.slice(da, da + PEZZO)) });
-        if (mio !== giro) return; // pannello chiuso a metà: niente parte
-      }
-      if (azione === "invia") await invia(file);
+      const avanza = (n: number) => (msg.textContent = t("carico") + " " + n + "%");
+      // Pannello chiuso a metà: il giro cambia e non parte niente.
+      const { id, path } = await caricaFile({ uri, tipo }, carica, butta, avanza, () => mio === giro);
+      if (azione === "invia") await invia({ id, tipo });
       else await allega(path);
       msg.textContent = t(azione === "invia" ? "inviato" : "allegato");
       setTimeout(termina, 900);
     } catch (e) {
+      if (mio !== giro) return;
       console.error("[scatta-foto]", e);
       msg.textContent = t("erroreInvio");
       bottoni.forEach((b) => (b.disabled = false));
+    } finally {
+      g.URL.revokeObjectURL(uri);
     }
   };
   btnAllega.addEventListener("click", () => consegna("allega"));

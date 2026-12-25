@@ -17,11 +17,31 @@ export function tipoDaNome(nome: string): TipoFile | null {
   return tipo.safeParse(pari[est] ?? est).data ?? null;
 }
 
-// Carica foto e video a pezzi, perché un video non sta in un messaggio solo.
-// Torna il percorso del file, che Allega incolla nel messaggio come un drag and drop.
+// Un pezzo di file viaggia in byte puri, senza JSON né base64: [lunghezza della testa][testa][byte].
+const testa = z.object({ id, tipo, da: z.number().int().min(0), totale: z.number().int().positive() });
+export type Testa = z.infer<typeof testa>;
+
+export function impacca(t: Testa, byte: Uint8Array): Uint8Array {
+  const scritta = JSON.stringify(t); // solo ASCII, un carattere un byte
+  const tutto = new Uint8Array(1 + scritta.length + byte.length);
+  tutto[0] = scritta.length;
+  for (let i = 0; i < scritta.length; i++) tutto[1 + i] = scritta.charCodeAt(i);
+  tutto.set(byte, 1 + scritta.length);
+  return tutto;
+}
+
+export function spacca(tutto: Uint8Array): Testa & { byte: Uint8Array } {
+  const fine = 1 + tutto[0];
+  const t = testa.parse(JSON.parse(String.fromCharCode(...tutto.subarray(1, fine))));
+  const byte = tutto.subarray(fine);
+  if (!byte.length || t.da + byte.length > t.totale) throw new Error("pezzo fuori misura");
+  return { ...t, byte };
+}
+
+// Carica foto e video a pezzi. Torna il percorso del file, che Allega incolla nel messaggio come un drag and drop.
 export const caricaRpc = defineRpc({
   name: "scatto.carica",
-  input: z.object({ id, tipo, primo: z.boolean(), base64: z.string().max(2_000_000) }),
+  input: z.instanceof(Uint8Array),
   output: z.object({ path: z.string() }),
 });
 
@@ -38,3 +58,4 @@ export const buttaRpc = defineRpc({
   input: z.object({ id, tipo }),
   output: z.object({}),
 });
+export type Butta = z.infer<typeof buttaRpc.input>;

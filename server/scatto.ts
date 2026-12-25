@@ -1,9 +1,9 @@
-import { access, appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, open, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { type buttaRpc, type caricaRpc, eFoto, type inviaRpc, type TipoFile } from "../shared/scatto";
+import { type buttaRpc, type caricaRpc, eFoto, type inviaRpc, spacca, type TipoFile } from "../shared/scatto";
 
 // Forma minima di ciò che usiamo di paseo, per non importare @getpaseo/client.
 type PaseoLike = {
@@ -19,20 +19,44 @@ const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "sc
 const percorso = (id: string, tipo: TipoFile) =>
   join(CARTELLA, `${eFoto(tipo) ? "foto" : "video"}-${id}.${tipo}`);
 
-export async function carica({ id, tipo, primo, base64 }: RpcInput<typeof caricaRpc>) {
+// I file che stanno arrivando. Se i pezzi smettono (telefono spento, app chiusa) il file a metà si toglie da solo.
+const ABBANDONATO = 5 * 60_000;
+const inArrivo = new Map<string, { mancano: number; scade?: NodeJS.Timeout }>();
+
+async function togli(path: string) {
+  clearTimeout(inArrivo.get(path)?.scade);
+  inArrivo.delete(path);
+  await rm(path, { force: true });
+}
+
+export async function carica(pezzo: RpcInput<typeof caricaRpc>) {
+  const { id, tipo, da, totale, byte } = spacca(pezzo);
   const path = percorso(id, tipo);
-  const bytes = Buffer.from(base64, "base64");
-  if (primo) {
+  if (da === 0) {
     await mkdir(CARTELLA, { recursive: true });
-    await writeFile(path, bytes);
-  } else {
-    await appendFile(path, bytes);
+    inArrivo.set(path, { mancano: totale });
+  }
+  const arrivo = inArrivo.get(path);
+  if (!arrivo) throw new Error("caricamento interrotto");
+  clearTimeout(arrivo.scade);
+  arrivo.scade = setTimeout(() => void togli(path), ABBANDONATO);
+  // Ogni pezzo va al suo posto, così possono arrivarne più d'uno insieme.
+  const file = await open(path, da === 0 ? "w" : "r+");
+  try {
+    await file.write(byte, 0, byte.length, da);
+  } finally {
+    await file.close();
+  }
+  arrivo.mancano -= byte.length;
+  if (arrivo.mancano <= 0) {
+    clearTimeout(arrivo.scade);
+    inArrivo.delete(path);
   }
   return { path };
 }
 
 export async function butta({ id, tipo }: RpcInput<typeof buttaRpc>) {
-  await rm(percorso(id, tipo), { force: true });
+  await togli(percorso(id, tipo));
   return {};
 }
 

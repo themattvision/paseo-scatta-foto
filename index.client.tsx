@@ -8,7 +8,8 @@ import {
 import { ComposerPill, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
-import { Avviso, caricaFile, fotocameraNativa, scattaNativo, type Scelto, scegliNativo } from "./client/nativo";
+import { Avviso, caricaFile, type Scelto } from "./client/carica";
+import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
 import { buttaRpc, caricaRpc, inviaRpc } from "./shared/scatto";
@@ -18,12 +19,14 @@ const web = Platform.OS === "web";
 /** Carica un file sul computer e ne scrive il percorso nel messaggio, come un drag and drop. */
 function useAllega(agentId: string) {
   const carica = useRpc(caricaRpc);
+  const butta = useRpc(buttaRpc);
   // Un caricamento dura a lungo: legge sempre il composer di adesso.
   const adesso = useComposers({ agentId });
   const composers = useRef(adesso);
   composers.current = adesso;
   return {
-    carica: async (pezzo: Parameters<typeof carica>[0]) => (await carica(pezzo)).path,
+    carica,
+    butta,
     allega: async (path: string) => {
       const composer = composers.current[0];
       if (!composer) throw new Error("composer non trovato");
@@ -43,12 +46,22 @@ const Rotella = ({ size, color }: { size: number; color: string }) => (
 const CONFERMA = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
 };
+/** Cerchio che si riempie, a scatti del 5% perché Paseo tiene in memoria ogni icona diversa. */
+const anello = (percento: number) => {
+  const cerchio = (altro: string) =>
+    `<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" ${altro}/>`;
+  const pieno = (Math.round(percento / 5) * 5 * 56.55) / 100;
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${cerchio('stroke-opacity="0.25"')}${cerchio(`stroke-dasharray="${pieno} 56.55" transform="rotate(-90 12 12)"`)}</svg>`,
+  };
+};
 const RIPENSA = 3000; // quanto restano la X e la conferma prima di tornare al caricamento
 
 type Fase = "fermo" | "carico" | "annulla" | "conferma" | "fatto";
 
 /**
- * Pulsante di sola icona. Mentre carica mostra la rotella e la percentuale, poi una spunta.
+ * Pulsante di sola icona. Prima prepara il file (rotella e «Preparo»), poi carica (cerchio che si
+ * riempie e percentuale), poi mostra una spunta.
  * Toccato mentre carica mostra la X, poi la spunta rossa di conferma, e al terzo tocco annulla.
  */
 function Pulsante(p: {
@@ -58,8 +71,7 @@ function Pulsante(p: {
   errore: Chiave;
   scegli: () => Promise<Scelto | null>;
 }) {
-  const { carica, allega } = useAllega(p.agentId);
-  const butta = useRpc(buttaRpc);
+  const { carica, butta, allega } = useAllega(p.agentId);
   const { t } = useTranslation(testi);
   const toast = useToast();
   const [percento, setPercento] = useState<number | null>(null);
@@ -95,7 +107,7 @@ function Pulsante(p: {
       scelto = await p.scegli();
       if (!mia()) return;
       if (!scelto) return chiudi("fermo");
-      const path = await caricaFile(scelto, carica, butta, setPercento, () => vivo.current && mia());
+      const { path } = await caricaFile(scelto, carica, butta, setPercento, () => vivo.current && mia());
       await allega(path);
       chiudi("fatto");
     } catch (e) {
@@ -108,7 +120,7 @@ function Pulsante(p: {
 
   const aspetto = {
     fermo: [p.icona, p.titolo],
-    carico: [Rotella, "fermare"],
+    carico: [percento === null ? Rotella : anello(percento), "fermare"],
     annulla: ["X", "annulla"],
     conferma: [CONFERMA, "confermaAnnulla"],
     fatto: ["Check", p.titolo],
@@ -118,7 +130,7 @@ function Pulsante(p: {
   return (
     <ComposerPill
       icon={icona}
-      label={percento === null ? "" : percento + "%"}
+      label={fase === "fermo" || fase === "fatto" ? "" : percento === null ? t("preparo") : percento + "%"}
       title={t(titolo)}
       // Senza tornare la promise, altrimenti Paseo spegne il pulsante e non si può più annullare.
       onPress={() => {
