@@ -1,30 +1,22 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-// Il client manda al server la foto scattata (PNG in base64) per l'agente indicato.
-// Il server la salva su disco e la invia all'agente come messaggio.
-export const inviaFotoRpc = defineRpc({
-  name: "scatto.invia",
-  input: z.object({
-    agentId: z.string(),
-    base64: z.string(),
-  }),
-  output: z.object({
-    ok: z.boolean(),
-    error: z.string().optional(),
-  }),
+// L'id finisce nel nome del file, quindi niente barre né punti.
+const id = z.string().regex(/^[0-9a-z-]{8,40}$/);
+const tipo = z.enum(["png", "mp4", "webm"]);
+export type TipoFile = z.infer<typeof tipo>;
+
+// Carica foto e video a pezzi, perché un video non sta in un messaggio solo.
+// Torna il percorso del file, che Allega incolla nel messaggio come un drag and drop.
+export const caricaRpc = defineRpc({
+  name: "scatto.carica",
+  input: z.object({ id, tipo, primo: z.boolean(), base64: z.string().max(2_000_000) }),
+  output: z.object({ path: z.string() }),
 });
 
-// Salva soltanto la foto su disco e restituisce il percorso del file.
-// Serve all'Allega: il client incolla quel percorso nel messaggio, come un drag and drop.
-export const salvaFotoRpc = defineRpc({
-  name: "scatto.salva",
-  input: z.object({
-    base64: z.string(),
-  }),
-  output: z.object({
-    ok: z.boolean(),
-    path: z.string().optional(),
-    error: z.string().optional(),
-  }),
+// Manda all'agente un file già caricato.
+export const inviaRpc = defineRpc({
+  name: "scatto.invia",
+  input: z.object({ id, tipo, agentId: z.string(), lingua: z.enum(["en", "it"]) }),
+  output: z.object({}),
 });

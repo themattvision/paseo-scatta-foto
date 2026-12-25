@@ -1,9 +1,11 @@
-Scatta foto adds a Foto button above the Paseo composer. Press it to open a small camera panel, take a photo with your device camera, and either send it straight to the agent or drop the photo file into the message you are writing.
+This plugin adds a Camera button above the Paseo composer. Press it to open a small camera panel, take a photo or record a video, and either send it straight to the agent or drop the file into the message you are writing. Without it you take the picture on another device and move the file over yourself.
 
-The camera runs in the browser or app where you are using Paseo, through the normal camera permission your browser asks for the first time. When more than one camera is available you can choose it from a menu or flip between front and back, and there is an optional three second self timer that is off by default. A shutter sound and a short flash play at the moment the photo is taken.
+The camera runs in the browser where you are using Paseo. The browser asks for the camera the first time, and for the microphone the first time you switch to Video. If there is no microphone the video is recorded without sound. When more than one camera is available you can choose it from a menu or flip between them. An optional three second timer is off by default.
 
-Send puts the photo into the agent conversation right away. Attach saves the photo on the daemon host and writes its file path into your current message, the same way a dragged file does, so you can add your own words around it.
+Send saves the file and queues a message to the agent with its path, so a running turn is not interrupted. Attach writes the path into your current message, the same way a dragged file does, so you can add your own words around it. A video plays back in the panel before you decide.
 
-Photos are captured locally by your camera. When you choose Send or Attach the image is written to a folder inside your home directory on the daemon host, and for Send it is handed to the agent so it can see it. The plugin uploads nothing to any third party.
+Photos are PNG files. Videos are MP4 where the browser supports it and WebM otherwise, up to two minutes long. How much of a video the agent understands depends on its model and tools. The message suggests extracting frames and transcribing the audio when it cannot open video directly.
 
-It needs Paseo 0.21.1 or later and no account or token. Since it relies on a real camera and its permission, it is useful on a laptop, phone, or tablet rather than a headless server.
+Files are written on the daemon host, in `File Temporanei Agenti AI/scatta-foto/scatti` inside the home directory of the user who runs the daemon, and stay there until you delete them. The plugin uploads nothing to any third party.
+
+It needs Paseo 0.21.1 or later and no account or token. It works in Paseo on the web, on a computer or in a phone browser. The Paseo desktop app does not grant camera access, so the panel tells you to open Paseo in the browser. The native mobile apps do not show the button. The interface is in English and Italian.

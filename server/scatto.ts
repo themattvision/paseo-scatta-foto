@@ -1,9 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import type { inviaFotoRpc, salvaFotoRpc } from "../shared/scatto";
+import type { caricaRpc, inviaRpc, TipoFile } from "../shared/scatto";
 
 // Forma minima di ciò che usiamo di paseo, per non importare @getpaseo/client.
 type PaseoLike = {
@@ -16,39 +16,43 @@ type PaseoLike = {
 
 const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "scatti");
 
-// Scrive il PNG su disco e torna il percorso assoluto.
-async function salvaPng(base64raw: string): Promise<string> {
-  const base64 = base64raw.replace(/^data:image\/png;base64,/, "");
-  if (!base64) throw new Error("foto mancante");
+const percorso = (id: string, tipo: TipoFile) =>
+  join(CARTELLA, `${tipo === "png" ? "foto" : "video"}-${id}.${tipo}`);
+
+export async function carica({ id, tipo, primo, base64 }: RpcInput<typeof caricaRpc>) {
+  const path = percorso(id, tipo);
   const bytes = Buffer.from(base64, "base64");
-  await mkdir(CARTELLA, { recursive: true });
-  const path = join(CARTELLA, `foto-${Date.now()}.png`);
-  await writeFile(path, bytes);
-  return path;
+  if (primo) {
+    await mkdir(CARTELLA, { recursive: true });
+    await writeFile(path, bytes);
+  } else {
+    await appendFile(path, bytes);
+  }
+  return { path };
 }
 
-// Solo salvataggio: il client userà il percorso per incollarlo nel messaggio.
-export async function salvaFoto(input: RpcInput<typeof salvaFotoRpc>) {
-  try {
-    const path = await salvaPng(input.base64);
-    console.log("[scatta-foto] foto salvata", path);
-    return { ok: true, path };
-  } catch (e) {
-    console.error("[scatta-foto] errore salvataggio foto:", e);
-    return { ok: false, error: e instanceof Error ? e.message : "errore" };
-  }
-}
+const messaggio = {
+  en: {
+    foto: (p: string) => `I took a photo with my camera. The file is ${p}. Open it and look at what it shows.`,
+    video: (p: string) =>
+      `I recorded a video with my camera. The file is ${p}. Watch it, and if you cannot open videos directly extract some frames with ffmpeg and transcribe the audio.`,
+  },
+  it: {
+    foto: (p: string) => `Ho scattato una foto con la fotocamera. Il file è ${p}. Aprila e guarda cosa mostra.`,
+    video: (p: string) =>
+      `Ho registrato un video con la fotocamera. Il file è ${p}. Guardalo, e se non puoi aprire i video direttamente estrai alcuni fotogrammi con ffmpeg e trascrivi l'audio.`,
+  },
+};
 
-export async function inviaFoto(input: RpcInput<typeof inviaFotoRpc>, ctx: PluginHandlerContext) {
-  try {
-    const path = await salvaPng(input.base64);
-    const paseo = ctx.paseo as unknown as PaseoLike;
-    const testo = `Ho scattato una foto con la fotocamera. Il file è ${path}. Aprila e guarda cosa mostra.`;
-    await paseo.agents.ref(input.agentId).send(testo, { activeTurnBehavior: "queue" });
-    console.log("[scatta-foto] foto inviata all'agente", input.agentId, path);
-    return { ok: true };
-  } catch (e) {
-    console.error("[scatta-foto] errore invio foto:", e);
-    return { ok: false, error: e instanceof Error ? e.message : "errore" };
-  }
+export async function invia(
+  { id, tipo, agentId, lingua }: RpcInput<typeof inviaRpc>,
+  ctx: PluginHandlerContext,
+) {
+  const path = percorso(id, tipo);
+  await access(path);
+  const testo = messaggio[lingua][tipo === "png" ? "foto" : "video"](path);
+  await (ctx.paseo as unknown as PaseoLike).agents
+    .ref(agentId)
+    .send(testo, { activeTurnBehavior: "queue" });
+  return {};
 }

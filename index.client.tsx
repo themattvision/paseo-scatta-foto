@@ -3,41 +3,44 @@ import {
   type PluginComposerPillItemProps,
   useComposers,
   useRpc,
+  useTranslation,
 } from "@getpaseo/plugin/client";
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
+import { Platform } from "react-native";
+import { testi } from "./client/testi";
 import { apriFotocamera } from "./client/web";
-import { inviaFotoRpc, salvaFotoRpc } from "./shared/scatto";
+import { caricaRpc, inviaRpc } from "./shared/scatto";
 
 function FotoPill({ agentId }: PluginComposerPillItemProps) {
-  const invia = useRpc(inviaFotoRpc);
-  const salva = useRpc(salvaFotoRpc);
+  const carica = useRpc(caricaRpc);
+  const invia = useRpc(inviaRpc);
   const composers = useComposers({ agentId });
-  const [label, setLabel] = useState("Foto");
+  const { t, locale } = useTranslation(testi);
+  const [errore, setErrore] = useState(false);
   return (
     <ComposerPill
       icon="Camera"
-      label={label}
-      title="Scatta una foto"
+      label={t(errore ? "riprova" : "pillola")}
+      title={t("titolo")}
       onPress={async () => {
         try {
           await apriFotocamera({
-            onInvia: async (dataUrl) => {
-              const r = await invia({ agentId, base64: dataUrl });
-              if (!r.ok) throw new Error(r.error || "errore");
+            t,
+            carica: async (pezzo) => (await carica(pezzo)).path,
+            invia: async (file) => {
+              await invia({ ...file, agentId, lingua: locale.startsWith("it") ? "it" : "en" });
             },
-            onAllega: async (dataUrl) => {
-              const r = await salva({ base64: dataUrl });
-              if (!r.ok || !r.path) throw new Error(r.error || "errore");
+            allega: async (path) => {
               const composer = composers[0];
               if (!composer) throw new Error("composer non trovato");
-              composer.insertText(r.path + " ");
+              composer.insertText(path + " ");
               await composer.focus().catch(() => {});
             },
           });
         } catch {
-          setLabel("Riprova");
-          setTimeout(() => setLabel("Foto"), 2000);
+          setErrore(true);
+          setTimeout(() => setErrore(false), 2000);
         }
       }}
     />
@@ -45,9 +48,11 @@ function FotoPill({ agentId }: PluginComposerPillItemProps) {
 }
 
 export default function contribute(client: PluginClientContext) {
+  // La fotocamera vive nel browser: nell'app del telefono la pillola non farebbe niente.
+  if (Platform.OS !== "web") return () => {};
   return client.addComposerPillItem({
     id: "scatta-foto",
-    title: "Scatta foto",
+    title: testi.message("pillola"),
     Component: FotoPill,
   });
 }

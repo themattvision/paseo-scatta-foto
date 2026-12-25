@@ -1,16 +1,26 @@
 import { Platform } from "react-native";
+import type { TipoFile } from "../shared/scatto";
 import { scattoSuono } from "./scatto-suono";
+import type { Chiave } from "./testi";
 
-// Callback verso il client del plugin.
-// onInvia: salva e manda subito la foto all'agente.
-// onAllega: salva la foto e incolla il percorso del file nel messaggio (come un drag and drop).
-export type AzioniFoto = {
-  onInvia: (dataUrl: string) => Promise<void>;
-  onAllega: (dataUrl: string) => Promise<void>;
+type File = { id: string; tipo: TipoFile };
+
+// Callback verso il client del plugin. carica manda un pezzo e torna il percorso del file sul daemon,
+// poi invia lo consegna subito all'agente, allega incolla il percorso nel messaggio.
+export type Azioni = {
+  t: (chiave: Chiave) => string;
+  carica: (pezzo: File & { primo: boolean; base64: string }) => Promise<string>;
+  invia: (file: File) => Promise<void>;
+  allega: (path: string) => Promise<void>;
 };
 
+// Multiplo di 3, così ogni pezzo in base64 si decodifica da solo.
+const PEZZO = 768 * 1024;
+// shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
+const DURATA_MAX = 120;
+
 // Fotocamera come pannello raccolto al centro, sopra la chat.
-export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
+export async function apriFotocamera({ t, carica, invia, allega }: Azioni): Promise<void> {
   if (Platform.OS !== "web") return;
   const g = globalThis as any;
   const d = g.document;
@@ -18,7 +28,13 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   if (!d || !nav?.mediaDevices?.getUserMedia) return;
 
   let stream: any = null;
-  let dataUrl: string | null = null;
+  let chiuso = false;
+  let giro = 0; // cresce a ogni avvio o chiusura, così uno stream arrivato tardi viene spento
+  let scatto: { blob: any; tipo: TipoFile } | null = null;
+  let modo: "foto" | "video" = "foto";
+  let recorder: any = null;
+  let orologio: any = null;
+  let urlVideo = "";
   let occupato = false;
   let timerOn = false;
   let camList: { id: string; nome: string }[] = [];
@@ -49,10 +65,23 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     .sf-shutter { transition: transform 0.14s ${dolce}; }
     .sf-shutter:hover .sf-shutter-ring { box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
     .sf-shutter:active { transform: scale(0.94); }
+    .sf-shutter-in { background: #fff; border-radius: 999px; }
     .sf-shutter:active .sf-shutter-in { transform: scale(0.84); background: #e2e2e2; }
     .sf-btn { transition: transform 0.14s ${dolce}, filter 0.2s ${dolce}, background 0.2s ${dolce}; }
     .sf-btn:hover { filter: brightness(1.08); }
     .sf-btn:active { transform: scale(0.97); }
+    .sf-ico:disabled, .sf-seg button:disabled, .sf-sel:disabled, .sf-btn:disabled { opacity: 0.4; cursor: default; }
+    .sf-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+    .sf-seg button { position: relative; height: 34px; padding: 0 clamp(10px, 3.6vw, 18px); border: none; background: none; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: #a6a6b0; cursor: pointer; transition: color 0.25s ${dolce}, opacity 0.2s ${dolce}; }
+    .sf-seg button[aria-pressed="true"] { color: #f5f5f7; }
+    .sf-seg-dito { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: rgba(255,255,255,0.18); transition: transform 0.4s ${molla}; }
+    .sf-seg.sf-video .sf-seg-dito { transform: translateX(100%); }
+    .sf-shutter.sf-video .sf-shutter-in { background: #ff3b30; }
+    .sf-shutter.sf-video:active .sf-shutter-in { background: #e0342a; }
+    .sf-shutter.sf-rec .sf-shutter-in { transform: scale(0.5); border-radius: 14px; }
+    .sf-tempo { position: absolute; top: 12px; left: 50%; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0; transform: translate(-50%, -8px); transition: opacity 0.25s ${dolce}, transform 0.35s ${molla}; pointer-events: none; }
+    .sf-tempo::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: #ff3b30; }
+    .sf-tempo.sf-on { opacity: 1; transform: translate(-50%, 0); }
     .sf-sel:hover { background: rgba(255,255,255,0.1); }
     .sf-sel:focus { outline: none; border-color: rgba(255,255,255,0.28); }
   `;
@@ -68,6 +97,8 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
 
   // Pannello di vetro.
   const card = d.createElement("div");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-label", t("titolo"));
   card.style.cssText =
     "width:100%;max-width:540px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;" +
     "background:linear-gradient(180deg,#20202a,#131319);" +
@@ -90,12 +121,26 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   // Intestazione.
   const top = d.createElement("div");
   top.style.cssText = "display:flex;align-items:center;gap:8px;";
-  const titolo = d.createElement("div");
-  titolo.textContent = "Scatta foto";
-  titolo.style.cssText = "font-size:19px;font-weight:650;flex:1;letter-spacing:-0.02em;color:#f5f5f7;";
-  const timer = icoBtn(icoTimer, "Timer tre secondi");
-  const chiudi = icoBtn(icoChiudi, "Chiudi");
-  top.appendChild(titolo);
+  const seg = d.createElement("div");
+  seg.className = "sf-seg";
+  const dito = d.createElement("span");
+  dito.className = "sf-seg-dito";
+  seg.appendChild(dito);
+  const segBtn = (m: "foto" | "video") => {
+    const b = d.createElement("button");
+    b.textContent = t(m);
+    b.addEventListener("click", () => cambiaModo(m));
+    seg.appendChild(b);
+    return b;
+  };
+  const segFoto = segBtn("foto");
+  const segVideo = segBtn("video");
+  const vuoto = d.createElement("div");
+  vuoto.style.cssText = "flex:1;";
+  const timer = icoBtn(icoTimer, t("timer"));
+  const chiudi = icoBtn(icoChiudi, t("chiudi"));
+  top.appendChild(seg);
+  top.appendChild(vuoto);
   top.appendChild(timer);
   top.appendChild(chiudi);
 
@@ -106,7 +151,7 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   selWrap.style.cssText = "position:relative;flex:1;min-width:0;";
   const camere = d.createElement("select");
   camere.className = "sf-sel";
-  camere.setAttribute("aria-label", "Scegli la fotocamera");
+  camere.setAttribute("aria-label", t("scegliCamera"));
   camere.style.cssText =
     "width:100%;padding:12px 40px 12px 14px;border-radius:13px;background:rgba(255,255,255,0.06);" +
     "color:#ececed;border:1px solid rgba(255,255,255,0.12);font-size:14px;font-weight:500;cursor:pointer;" +
@@ -116,7 +161,7 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   chevron.style.cssText = "position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#9a9aa5;pointer-events:none;";
   selWrap.appendChild(camere);
   selWrap.appendChild(chevron);
-  const flip = icoBtn(icoFlip, "Cambia fotocamera");
+  const flip = icoBtn(icoFlip, t("cambiaCamera"));
   flip.style.width = "46px";
   flip.style.height = "46px";
   camRow.appendChild(selWrap);
@@ -135,6 +180,13 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   video.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1);";
   const anteprima = d.createElement("img");
   anteprima.style.cssText = "width:100%;height:100%;object-fit:cover;display:none;";
+  const riproduci = d.createElement("video");
+  riproduci.controls = true;
+  riproduci.playsInline = true;
+  riproduci.setAttribute("playsinline", "");
+  riproduci.style.cssText = "width:100%;height:100%;object-fit:contain;display:none;";
+  const tempo = d.createElement("div");
+  tempo.className = "sf-tempo";
   const flash = d.createElement("div");
   flash.style.cssText = "position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;";
   const conto = d.createElement("div");
@@ -143,6 +195,8 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     "font-size:120px;font-weight:700;color:#fff;text-shadow:0 2px 40px rgba(0,0,0,0.55);pointer-events:none;";
   stage.appendChild(video);
   stage.appendChild(anteprima);
+  stage.appendChild(riproduci);
+  stage.appendChild(tempo);
   stage.appendChild(flash);
   stage.appendChild(conto);
 
@@ -156,7 +210,7 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   // Scatto tondo, anello bianco con cerchio pieno.
   const scattaBtn = d.createElement("button");
   scattaBtn.className = "sf-shutter";
-  scattaBtn.setAttribute("aria-label", "Scatta");
+  scattaBtn.setAttribute("aria-label", t("scatta"));
   scattaBtn.style.cssText =
     "width:74px;height:74px;flex:none;border-radius:999px;border:none;background:transparent;" +
     "padding:0;position:relative;cursor:pointer;";
@@ -166,7 +220,7 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   const scattaIn = d.createElement("span");
   scattaIn.className = "sf-shutter-in";
   scattaIn.style.cssText =
-    "position:absolute;inset:6px;border-radius:999px;background:#fff;transition:transform 0.16s " + dolce + ",background 0.16s " + dolce + ";";
+    "position:absolute;inset:6px;transition:transform 0.3s " + molla + ",border-radius 0.3s " + molla + ",background 0.2s " + dolce + ";";
   scattaBtn.appendChild(scattaRing);
   scattaBtn.appendChild(scattaIn);
 
@@ -187,15 +241,20 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     }
     return b;
   };
-  const btnRifai = btnAzione("Rifai", icoRifai, false);
-  const btnAllega = btnAzione("Allega", icoAllega, false);
-  const btnInvia = btnAzione("Invia", icoInvia, true);
+  const btnRifai = btnAzione(t("rifai"), icoRifai, false);
+  const btnAllega = btnAzione(t("allega"), icoAllega, false);
+  const btnInvia = btnAzione(t("invia"), icoInvia, true);
 
+  const blocca = (fermo: boolean) => {
+    [segFoto, segVideo, timer, camere, flip].forEach((b) => (b.disabled = fermo));
+  };
   const modoScatto = () => {
+    blocca(false);
     barra.innerHTML = "";
     barra.appendChild(scattaBtn);
   };
   const modoScelta = () => {
+    blocca(true);
     barra.innerHTML = "";
     [btnRifai, btnAllega, btnInvia].forEach((b) => {
       b.disabled = false;
@@ -222,7 +281,14 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   });
 
   const termina = () => {
+    chiuso = true;
+    giro++;
+    clearInterval(orologio);
+    if (recorder) recorder.onstop = null;
+    if (recorder?.state === "recording") recorder.stop();
     stopStream();
+    riproduci.pause();
+    if (urlVideo) g.URL.revokeObjectURL(urlVideo);
     root.style.opacity = "0";
     card.style.transform = "scale(0.96)";
     card.style.opacity = "0";
@@ -254,20 +320,61 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   };
 
   const avvia = async (deviceId?: string) => {
+    if (chiuso) return; // chiuso mentre il browser chiedeva il permesso
     stopStream();
-    const vincoli = {
-      video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" },
-      audio: false,
-    };
-    stream = await nav.mediaDevices.getUserMedia(vincoli);
+    const mio = ++giro;
+    // Riquadro 4 a 3 come l'anteprima, a risoluzione alta perché l'agente legga anche le scritte.
+    const formato = { width: { ideal: 1440 }, height: { ideal: 1080 } };
+    const camera = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" };
+    const chiedi = (audio: boolean) =>
+      nav.mediaDevices.getUserMedia({ video: { ...camera, ...formato }, audio });
+    let nuovo: any;
+    let muto = false;
+    try {
+      nuovo = await chiedi(modo === "video");
+    } catch (e) {
+      if (modo !== "video") throw e;
+      nuovo = await chiedi(false);
+      muto = true;
+    }
+    if (mio !== giro) {
+      nuovo.getTracks().forEach((x: any) => x.stop());
+      return;
+    }
+    stream = nuovo;
     video.srcObject = stream;
+    msg.textContent = muto ? t("senzaMicrofono") : "";
+  };
+
+  const erroreCamera = (e: any) => {
+    const desktop = /Electron/i.test(nav.userAgent || "");
+    const chiave: Chiave =
+      e?.name === "NotAllowedError"
+        ? desktop ? "erroreDesktop" : "errorePermesso"
+        : e?.name === "NotFoundError" ? "erroreAssente" : "erroreCamera";
+    msg.textContent = t(chiave);
+  };
+
+  function cambiaModo(m: "foto" | "video") {
+    if (m === modo) return;
+    modo = m;
+    disegnaModo();
+    avvia(camList[camIdx]?.id).catch(erroreCamera);
+  }
+  const disegnaModo = () => {
+    const v = modo === "video";
+    seg.classList.toggle("sf-video", v);
+    scattaBtn.classList.toggle("sf-video", v);
+    segFoto.setAttribute("aria-pressed", String(!v));
+    segVideo.setAttribute("aria-pressed", String(v));
+    scattaBtn.setAttribute("aria-label", t(v ? "registra" : "scatta"));
   };
 
   const elencaCamere = async () => {
     const dispositivi = await nav.mediaDevices.enumerateDevices();
     camList = dispositivi
       .filter((x: any) => x.kind === "videoinput")
-      .map((x: any, i: number) => ({ id: x.deviceId, nome: x.label || "Fotocamera " + (i + 1) }));
+      .map((x: any, i: number) => ({ id: x.deviceId, nome: x.label || t("camera") + " " + (i + 1) }));
     camIdx = 0;
     aggiornaCamere();
     if (camList.length && camList[0].id) {
@@ -275,7 +382,7 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     }
   };
 
-  const cattura = () => {
+  const cattura = async () => {
     const w = video.videoWidth,
       h = video.videoHeight;
     if (!w || !h) return false;
@@ -286,8 +393,10 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     ctx.translate(w, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, w, h);
-    dataUrl = canvas.toDataURL("image/png");
-    anteprima.src = dataUrl;
+    anteprima.src = canvas.toDataURL("image/png");
+    const blob = await new Promise<any>((ok) => canvas.toBlob(ok, "image/png"));
+    if (!blob) return false;
+    scatto = { blob, tipo: "png" };
     return true;
   };
 
@@ -309,12 +418,12 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
       passo();
     });
 
-  const congela = () => {
+  const congela = async () => {
     try { suono.currentTime = 0; suono.play().catch(() => {}); } catch {}
     flash.style.animation = "none";
     void flash.offsetWidth;
     flash.style.animation = "sfFlash 0.5s " + dolce;
-    if (!cattura()) { msg.textContent = "La fotocamera non è ancora pronta."; return; }
+    if (!(await cattura())) { msg.textContent = t("nonPronta"); return; }
     setTimeout(() => {
       video.style.display = "none";
       anteprima.style.display = "block";
@@ -323,13 +432,62 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
     }, 110);
   };
 
+  // AAC per primo, perché Chrome da solo mette Opus nell'mp4 e QuickTime può non leggerlo.
+  const mimeVideo = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4", "video/webm"].find((m) => g.MediaRecorder?.isTypeSupported(m));
+  if (!mimeVideo) seg.style.visibility = "hidden";
+
+  const registra = () => {
+    const pezzi: any[] = [];
+    recorder = new g.MediaRecorder(stream, { mimeType: mimeVideo, videoBitsPerSecond: 4_000_000 });
+    recorder.ondataavailable = (e: any) => { if (e.data.size) pezzi.push(e.data); };
+    recorder.onstop = () => {
+      clearInterval(orologio);
+      tempo.classList.remove("sf-on");
+      scattaBtn.classList.remove("sf-rec");
+      scattaBtn.setAttribute("aria-label", t("registra"));
+      if (!pezzi.length) { blocca(false); msg.textContent = t("erroreRegistra"); return; }
+      const blob = new g.Blob(pezzi, { type: mimeVideo });
+      scatto = { blob, tipo: mimeVideo?.startsWith("video/mp4") ? "mp4" : "webm" };
+      urlVideo = g.URL.createObjectURL(blob);
+      // #t mostra subito il primo fotogramma anche su Safari per iPhone.
+      riproduci.src = urlVideo + "#t=0.001";
+      video.style.display = "none";
+      riproduci.style.display = "block";
+      modoScelta();
+    };
+    recorder.start(1000);
+    const inizio = Date.now();
+    const segna = () => {
+      const s = Math.floor((Date.now() - inizio) / 1000);
+      tempo.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (s >= DURATA_MAX && recorder.state === "recording") recorder.stop();
+    };
+    segna();
+    orologio = setInterval(segna, 250);
+    blocca(true);
+    tempo.classList.add("sf-on");
+    scattaBtn.classList.add("sf-rec");
+    scattaBtn.setAttribute("aria-label", t("ferma"));
+  };
+
   const scatta = async () => {
+    if (recorder?.state === "recording") { recorder.stop(); return; }
     if (occupato) return;
-    if (!video.videoWidth) { msg.textContent = "La fotocamera non è ancora pronta."; return; }
+    if (!stream || !video.videoWidth) { msg.textContent = t("nonPronta"); return; }
     occupato = true;
     scattaBtn.disabled = true;
+    blocca(true);
+    const mio = giro;
     if (timerOn) await contoAllaRovescia();
-    congela();
+    if (mio === giro) {
+      try {
+        if (modo === "video") registra();
+        else await congela();
+      } catch {
+        blocca(false);
+        msg.textContent = t("erroreRegistra");
+      }
+    }
     occupato = false;
     scattaBtn.disabled = false;
   };
@@ -337,67 +495,75 @@ export async function apriFotocamera(azioni: AzioniFoto): Promise<void> {
   timer.addEventListener("click", () => {
     timerOn = !timerOn;
     timer.classList.toggle("sf-on", timerOn);
-    msg.textContent = timerOn ? "Timer tre secondi attivo" : "Timer spento";
-    setTimeout(() => { if (!dataUrl) msg.textContent = ""; }, 1200);
+    msg.textContent = t(timerOn ? "timerOn" : "timerOff");
+    setTimeout(() => { if (!scatto) msg.textContent = ""; }, 1200);
   });
   camere.addEventListener("change", () => {
     camIdx = camere.selectedIndex;
-    avvia(camList[camIdx].id).catch((e: any) => (msg.textContent = "Errore fotocamera " + (e?.name || "")));
+    avvia(camList[camIdx].id).catch(erroreCamera);
   });
   flip.addEventListener("click", () => {
     if (camList.length < 2) return;
     camIdx = (camIdx + 1) % camList.length;
     camere.selectedIndex = camIdx;
-    avvia(camList[camIdx].id).catch((e: any) => (msg.textContent = "Errore fotocamera " + (e?.name || "")));
+    avvia(camList[camIdx].id).catch(erroreCamera);
   });
   chiudi.addEventListener("click", termina);
   scattaBtn.addEventListener("click", scatta);
 
   btnRifai.addEventListener("click", () => {
-    dataUrl = null;
+    scatto = null;
     anteprima.style.display = "none";
+    riproduci.pause();
+    riproduci.removeAttribute("src");
+    riproduci.style.display = "none";
+    if (urlVideo) { g.URL.revokeObjectURL(urlVideo); urlVideo = ""; }
     video.style.display = "block";
     msg.textContent = "";
     modoScatto();
   });
 
-  btnAllega.addEventListener("click", async () => {
-    if (!dataUrl) return;
-    btnAllega.disabled = true;
-    btnInvia.disabled = true;
-    msg.textContent = "Aggiungo al messaggio...";
-    try {
-      await azioni.onAllega(dataUrl);
-      msg.textContent = "Foto aggiunta al messaggio, chiudo.";
-      setTimeout(termina, 900);
-    } catch (e: any) {
-      msg.textContent = "Non riesco ad allegarla (" + (e?.message || "errore") + ")";
-      btnAllega.disabled = false;
-      btnInvia.disabled = false;
-    }
-  });
+  const inBase64 = (blob: any) =>
+    new Promise<string>((ok, no) => {
+      const f = new g.FileReader();
+      f.onload = () => ok(String(f.result).split(",")[1] ?? "");
+      f.onerror = () => no(f.error);
+      f.readAsDataURL(blob);
+    });
 
-  btnInvia.addEventListener("click", async () => {
-    if (!dataUrl) return;
-    btnInvia.disabled = true;
-    btnAllega.disabled = true;
-    msg.textContent = "Invio in corso...";
+  const consegna = async (azione: "allega" | "invia") => {
+    if (!scatto) return;
+    const { blob, tipo } = scatto;
+    const bottoni = [btnRifai, btnAllega, btnInvia];
+    bottoni.forEach((b) => (b.disabled = true));
+    const file = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0"), tipo };
+    const mio = giro;
     try {
-      await azioni.onInvia(dataUrl);
-      msg.textContent = "Foto inviata, chiudo.";
+      let path = "";
+      for (let da = 0; da < blob.size; da += PEZZO) {
+        msg.textContent = t("carico") + " " + Math.round((da / blob.size) * 100) + "%";
+        path = await carica({ ...file, primo: da === 0, base64: await inBase64(blob.slice(da, da + PEZZO)) });
+        if (mio !== giro) return; // pannello chiuso a metà: niente parte
+      }
+      if (azione === "invia") await invia(file);
+      else await allega(path);
+      msg.textContent = t(azione === "invia" ? "inviato" : "allegato");
       setTimeout(termina, 900);
-    } catch (e: any) {
-      msg.textContent = "Errore nell'invio (" + (e?.message || "") + ")";
-      btnInvia.disabled = false;
-      btnAllega.disabled = false;
+    } catch (e) {
+      console.error("[scatta-foto]", e);
+      msg.textContent = t("erroreInvio");
+      bottoni.forEach((b) => (b.disabled = false));
     }
-  });
+  };
+  btnAllega.addEventListener("click", () => consegna("allega"));
+  btnInvia.addEventListener("click", () => consegna("invia"));
 
+  disegnaModo();
   aggiornaCamere();
   try {
     await avvia();
     await elencaCamere();
   } catch (e: any) {
-    msg.textContent = "Non riesco ad accedere alla fotocamera (" + (e?.name || "errore") + ")";
+    erroreCamera(e);
   }
 }
