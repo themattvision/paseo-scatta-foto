@@ -17,10 +17,11 @@ export type Pezzo = { id: string; tipo: TipoFile; primo: boolean; base64: string
 const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
 const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
-// Alleggerire senza rimpicciolire (scelta di Matteo). quality sotto 1 dà un JPEG a grandezza piena, mai HEIC.
+// Alleggerire senza rimpicciolire (scelta di Matteo). quality 0.5 dà un JPEG a grandezza piena, mai HEIC,
+// circa a metà peso (a 0.8 le foto vere non calavano).
 // I video passano come sono (preset 0): a pari risoluzione iOS non li fa più leggeri, misurato 28,2 MB
-// prima e dopo in H.264 e 35,6 in HEVC, e ricodificarli farebbe solo aspettare.
-const QUALITA = { quality: 0.8, videoExportPreset: 0 };
+// prima e 28,2 dopo in H.264, 35,6 in HEVC, e ricodificarli farebbe solo aspettare.
+const QUALITA = { quality: 0.5, videoExportPreset: 0 };
 
 function leggi(esito: any): Scelto | null {
   const asset = esito.canceled ? null : esito.assets?.[0];
