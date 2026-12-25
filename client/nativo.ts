@@ -17,15 +17,38 @@ export type Pezzo = { id: string; tipo: TipoFile; primo: boolean; base64: string
 const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
 const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
-// quality sotto 1 dà JPEG e mai HEIC, il preset 6 dà H.264 a 720p (circa 60 MB per due minuti).
-const QUALITA = { quality: 0.8, videoExportPreset: 6 };
+// quality sotto 1 dà JPEG e mai HEIC. Il preset 4 dà H.264 a 480p, circa 27 MB al minuto contro
+// gli 80 del 720p (misurato su riprese vere dell'iPhone). Vale solo su iOS, Android non comprime i video.
+const QUALITA = { quality: 0.8, videoExportPreset: 4 };
+/** Lato lungo massimo delle foto, più di quanto un agente riesce a vedere. */
+export const LATO = 2048;
 
-function leggi(esito: any): Scelto | null {
+/** Riduce la foto prima di caricarla. Se il modulo manca o fallisce si carica l'originale. */
+async function alleggerisci(uri: string, larga: number, alta: number): Promise<Scelto | null> {
+  const riduttore = g.expo?.modules?.ExpoImageManipulator;
+  if (typeof riduttore?.manipulate !== "function") return null;
+  try {
+    const lavoro = riduttore.manipulate(uri);
+    if (Math.max(larga, alta) > LATO) lavoro.resize(larga >= alta ? { width: LATO } : { height: LATO });
+    const foto = await lavoro.renderAsync();
+    const esito = await foto.saveAsync({ format: "jpeg", compress: 0.7 });
+    lavoro.release?.();
+    foto.release?.();
+    return { uri: esito.uri, tipo: "jpg" };
+  } catch (e) {
+    console.warn("[scatta-foto] foto non ridotta", e);
+    return null;
+  }
+}
+
+async function leggi(esito: any): Promise<Scelto | null> {
   const asset = esito.canceled ? null : esito.assets?.[0];
   if (!asset) return null;
   const tipo = tipoDaNome(String(asset.uri));
   if (!tipo || eFoto(tipo) === (asset.type === "video")) throw new Error("formato " + asset.uri);
-  return { uri: asset.uri, tipo };
+  // Le GIF restano come sono, altrimenti perdono l'animazione.
+  const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(asset.uri, asset.width, asset.height) : null;
+  return leggera ?? { uri: asset.uri, tipo };
 }
 
 /** Apre la fotocamera di sistema. Torna null se la persona annulla o nega il permesso. */

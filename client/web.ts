@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
-import { type TipoFile, tipoDaNome } from "../shared/scatto";
-import type { Scelto } from "./nativo";
+import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
+import { LATO, type Scelto } from "./nativo";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
@@ -21,6 +21,27 @@ const PEZZO = 768 * 1024;
 // shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
 const DURATA_MAX = 120;
 
+/** Riduce la foto prima di caricarla. Torna null se il browser non la apre (HEIC) o se non ci guadagna. */
+async function alleggerisci(file: any): Promise<any> {
+  const g = globalThis as any;
+  try {
+    const foto = await g.createImageBitmap(file);
+    const scala = Math.min(1, LATO / Math.max(foto.width, foto.height));
+    const tela = g.document.createElement("canvas");
+    tela.width = Math.round(foto.width * scala);
+    tela.height = Math.round(foto.height * scala);
+    const c = tela.getContext("2d");
+    c.fillStyle = "#fff"; // il JPEG non ha trasparenza
+    c.fillRect(0, 0, tela.width, tela.height);
+    c.drawImage(foto, 0, 0, tela.width, tela.height);
+    foto.close();
+    const blob: any = await new Promise((ok) => tela.toBlob(ok, "image/jpeg", 0.8));
+    return blob && blob.size < file.size ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await.
  * shortcut: i browser prima del 2023 non avvisano se si annulla, il pulsante resta in attesa fino al ricaricamento.
@@ -32,12 +53,13 @@ export function scegliDaWeb(): Promise<Scelto | null> {
   input.accept = "image/*,video/*";
   return new Promise((ok, no) => {
     input.oncancel = () => ok(null);
-    input.onchange = () => {
+    input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return ok(null);
       const tipo = tipoDaNome(file.name);
       if (!tipo) return no(new Error("formato " + file.name));
-      ok({ uri: g.URL.createObjectURL(file), tipo });
+      const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(file) : null;
+      ok({ uri: g.URL.createObjectURL(leggera ?? file), tipo: leggera ? "jpg" : tipo });
     };
     input.click();
   });
@@ -416,10 +438,10 @@ export async function apriFotocamera({ modo: iniziale, t, carica, invia, allega 
     const ctx = canvas.getContext("2d");
     // Solo l'anteprima dal vivo è specchiata: il file esce dritto, così l'agente legge le scritte.
     ctx.drawImage(video, 0, 0, w, h);
-    anteprima.src = canvas.toDataURL("image/png");
-    const blob = await new Promise<any>((ok) => canvas.toBlob(ok, "image/png"));
+    anteprima.src = canvas.toDataURL("image/jpeg", 0.85);
+    const blob = await new Promise<any>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
     if (!blob) return false;
-    scatto = { blob, tipo: "png" };
+    scatto = { blob, tipo: "jpg" };
     return true;
   };
 
