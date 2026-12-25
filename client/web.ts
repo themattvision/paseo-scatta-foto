@@ -8,6 +8,7 @@ type File = { id: string; tipo: TipoFile };
 // Callback verso il client del plugin. carica manda un pezzo e torna il percorso del file sul daemon,
 // poi invia lo consegna subito all'agente, allega incolla il percorso nel messaggio.
 export type Azioni = {
+  modo: "foto" | "video"; // quello con cui si apre, poi si cambia dal selettore
   t: (chiave: Chiave) => string;
   carica: (pezzo: File & { primo: boolean; base64: string }) => Promise<string>;
   invia: (file: File) => Promise<void>;
@@ -20,7 +21,7 @@ const PEZZO = 768 * 1024;
 const DURATA_MAX = 120;
 
 // Fotocamera come pannello raccolto al centro, sopra la chat.
-export async function apriFotocamera({ t, carica, invia, allega }: Azioni): Promise<void> {
+export async function apriFotocamera({ modo: iniziale, t, carica, invia, allega }: Azioni): Promise<void> {
   if (Platform.OS !== "web") return;
   const g = globalThis as any;
   const d = g.document;
@@ -31,7 +32,7 @@ export async function apriFotocamera({ t, carica, invia, allega }: Azioni): Prom
   let chiuso = false;
   let giro = 0; // cresce a ogni avvio o chiusura, così uno stream arrivato tardi viene spento
   let scatto: { blob: any; tipo: TipoFile } | null = null;
-  let modo: "foto" | "video" = "foto";
+  let modo = iniziale;
   let recorder: any = null;
   let orologio: any = null;
   let urlVideo = "";

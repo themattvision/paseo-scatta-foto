@@ -1,7 +1,7 @@
 import { type PluginSurfaceProps, useTranslation } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Easing, Image, Linking, Platform, Pressable, Text, View } from "react-native";
+import { Alert, Animated, Easing, Image, Linking, Pressable, Text, View } from "react-native";
 import type { TipoFile } from "../shared/scatto";
 import { type Chiave, testi } from "./testi";
 
@@ -13,6 +13,7 @@ const picker = () => g.expo?.modules?.ExponentImagePicker;
 export const fotocameraNativa = () => typeof picker()?.launchCameraAsync === "function";
 
 type T = (chiave: Chiave) => string;
+export type Modo = "foto" | "video";
 type File = { id: string; tipo: TipoFile };
 
 export type Azioni = {
@@ -38,29 +39,8 @@ export function leggiScatto(asset: any): ScattoNativo {
   };
 }
 
-/** Su Android la fotocamera di sistema fa solo foto o solo video, quindi si sceglie prima. */
-const chiediModo = (t: T) =>
-  new Promise<"images" | "videos" | null>((ok) =>
-    Alert.alert(
-      t("titolo"),
-      undefined,
-      [
-        { text: t("chiudi"), style: "cancel", onPress: () => ok(null) },
-        { text: t("video"), onPress: () => ok("videos") },
-        { text: t("foto"), onPress: () => ok("images") },
-      ],
-      { cancelable: true, onDismiss: () => ok(null) },
-    ),
-  );
-
 /** Apre la fotocamera di sistema. Torna null se la persona annulla o nega il permesso. */
-export async function scattaNativo(t: T): Promise<ScattoNativo | null> {
-  let modi = ["images", "videos"];
-  if (Platform.OS === "android") {
-    const modo = await chiediModo(t);
-    if (!modo) return null;
-    modi = [modo];
-  }
+export async function scattaNativo(t: T, modo: Modo): Promise<ScattoNativo | null> {
   const permesso = await picker().requestCameraPermissionsAsync();
   if (!permesso.granted) {
     Alert.alert(t("pillola"), t("permessoNativo"), [
@@ -70,7 +50,7 @@ export async function scattaNativo(t: T): Promise<ScattoNativo | null> {
     return null;
   }
   const esito = await picker().launchCameraAsync({
-    mediaTypes: modi,
+    mediaTypes: [modo === "video" ? "videos" : "images"],
     quality: 0.8, // sotto 1 le foto escono in JPEG, mai in HEIC
     videoMaxDuration: 120,
     videoExportPreset: 6, // H.264 a 720p, circa 60 MB per due minuti
@@ -214,7 +194,7 @@ export function Anteprima({
   const rifai = async () => {
     setStato(null);
     try {
-      const nuovo = await scattaNativo(t);
+      const nuovo = await scattaNativo(t, scatto.video ? "video" : "foto");
       if (nuovo && vivo.current) setScatto(nuovo);
     } catch (e) {
       console.error("[scatta-foto]", e);

@@ -2,8 +2,9 @@ import { defineTranslations } from "@getpaseo/plugin/client";
 
 const en = {
   pillola: "Camera",
+  apriFoto: "Take a photo",
+  apriVideo: "Record a video",
   titolo: "Take a photo or record a video",
-  riprova: "Try again",
   foto: "Photo",
   video: "Video",
   timer: "Three second timer",
@@ -38,8 +39,9 @@ const en = {
 
 const it: Record<keyof typeof en, string> = {
   pillola: "Fotocamera",
+  apriFoto: "Scatta una foto",
+  apriVideo: "Registra un video",
   titolo: "Scatta una foto o registra un video",
-  riprova: "Riprova",
   foto: "Foto",
   video: "Video",
   timer: "Timer tre secondi",

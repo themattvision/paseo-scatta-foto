@@ -1,9 +1,9 @@
 # paseo-scatta-foto
 
-Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al composer. Al clic apre una fotocamera (nel browser quella del plugin, nell'app del telefono quella di sistema), scatti una foto o registri un video e lo mandi all'agente o lo alleghi al messaggio.
+Plugin Paseo. Aggiunge due pulsanti di sola icona sopra il composer, fotocamera per le foto e videocamera per i video. Al clic apre una fotocamera (nel browser quella del plugin, nell'app del telefono quella di sistema), scatti una foto o registri un video e lo mandi all'agente o lo alleghi al messaggio.
 
 ## Com'è fatto
-- `index.client.tsx` — la pillola (`addComposerPillItem`). Su web apre `web.ts`, nell'app del telefono `nativo.tsx`. Usa `useComposers({agentId})` per l'Allega e due RPC.
+- `index.client.tsx` — le due pillole (un solo `addComposerPillItem`, `label=""` per avere solo l'icona). Su web apre `web.ts`, nell'app del telefono `nativo.tsx`. Usa `useComposers({agentId})` per l'Allega e due RPC.
 - `client/web.ts` — tutta la fotocamera, come overlay nel DOM. Gira SOLO su web (`Platform.OS === "web"`), tutto il DOM via `(globalThis as any)` perché il tsconfig non ha la lib DOM.
 - `client/nativo.tsx` — la fotocamera nell'app del telefono e il foglio con Rifai, Allega e Invia.
 - `client/testi.ts` — tutti i testi, inglese di default e italiano se l'app è in italiano. Mai testi fissi in `web.ts`.
@@ -19,12 +19,13 @@ Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al
 ## App del telefono (25 dic 2026, richiesta di Matteo)
 - I plugin non possono importare moduli nativi, ma l'app Paseo contiene `expo-image-picker` e lo si raggiunge da `globalThis.expo.modules.ExponentImagePicker`. NON è un'API promessa da Paseo. SINTOMO se un aggiornamento dell'app lo toglie, la pillola sparisce dal telefono (`fotocameraNativa()` è falso), sul web continua a funzionare.
 - Prima si chiede il permesso, poi si apre la fotocamera, altrimenti iOS rifiuta. Annullare torna null e non è un errore.
-- iOS ha il selettore Foto e Video dentro la fotocamera di sistema. Android con tutti e due i tipi apre SOLO la foto, quindi lì si sceglie prima con un `Alert`. Android ignora il limite dei due minuti, per questo c'è il tetto di 200 MB.
+- Ogni pulsante chiede alla fotocamera di sistema un solo tipo. Mai chiederli insieme, Android aprirebbe SOLO la foto. Android ignora il limite dei due minuti, per questo c'è il tetto di 200 MB.
 - Il file si legge con `XMLHttpRequest` in blob, mai con `fetch` su `file://`, e si carica a pezzi con la stessa `caricaRpc` del web.
-- Provato in Expo Go 57 sul simulatore (apertura della fotocamera, annulla, foto e video arrivati identici, Rifai, server spento). Il simulatore non ha la lente, lo scatto vero e il passaggio a Video si vedono solo su un telefono. Android mai provato.
+- Provato in Expo Go 57 sul simulatore (apertura della fotocamera, annulla, foto e video arrivati identici, Rifai, server spento). Il simulatore non ha la lente, lo scatto vero e il video si vedono solo su un telefono. Android mai provato.
 - Banco di prova, un progetto Expo con la stessa SDK dell'app Paseo, alias metro di `@getpaseo/plugin/*` verso piccoli sostituti e `launchImageLibraryAsync` al posto della fotocamera.
 
 ## Decisioni di Matteo (24 dic 2026)
+- Due pulsanti di SOLA ICONA, senza testo, uno apre la fotocamera e uno la videocamera (25 dic 2026). Il nome resta solo per il mouse e gli screen reader. Nel browser il selettore Foto e Video nel pannello resta.
 - Selettore Foto e Video in testata, scatto rosso per il video (25 dic 2026).
 - Pannello raccolto al centro, NON a tutto schermo.
 - Conto alla rovescia 3-2-1 SPENTO di default, si accende col tasto timer in alto.
