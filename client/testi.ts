@@ -19,7 +19,6 @@ const en = {
   registra: "Start recording",
   ferma: "Stop recording",
   rifai: "Retake",
-  cambia: "Change",
   allega: "Attach",
   invia: "Send",
   nonPronta: "The camera is not ready yet.",
@@ -37,6 +36,7 @@ const en = {
   impostazioni: "Open settings",
   erroreNativo: "The camera did not open. Try again.",
   erroreFile: "This file did not open. Choose a photo or a video.",
+  interrotto: "Upload stopped because you left the chat. Try again.",
   troppoGrande: "This file is too big to send. The limit is 200 MB.",
 };
 
@@ -59,7 +59,6 @@ const it: Record<keyof typeof en, string> = {
   registra: "Avvia la registrazione",
   ferma: "Ferma la registrazione",
   rifai: "Rifai",
-  cambia: "Cambia",
   allega: "Allega",
   invia: "Invia",
   nonPronta: "La fotocamera non è ancora pronta.",
@@ -77,6 +76,7 @@ const it: Record<keyof typeof en, string> = {
   impostazioni: "Apri le impostazioni",
   erroreNativo: "La fotocamera non si è aperta. Riprova.",
   erroreFile: "Questo file non si è aperto. Scegli una foto o un video.",
+  interrotto: "Caricamento interrotto perché hai cambiato chat. Riprova.",
   troppoGrande: "Questo file è troppo grande da mandare. Il limite è 200 MB.",
 };
 

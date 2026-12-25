@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
-import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
-import type { Scatto } from "./nativo";
+import { type TipoFile, tipoDaNome } from "../shared/scatto";
+import type { Scelto } from "./nativo";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
@@ -21,8 +21,11 @@ const PEZZO = 768 * 1024;
 // shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
 const DURATA_MAX = 120;
 
-/** Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await. */
-export function scegliDaWeb(): Promise<Scatto | null> {
+/**
+ * Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await.
+ * shortcut: i browser prima del 2023 non avvisano se si annulla, il pulsante resta in attesa fino al ricaricamento.
+ */
+export function scegliDaWeb(): Promise<Scelto | null> {
   const g = globalThis as any;
   const input = g.document.createElement("input");
   input.type = "file";
@@ -33,13 +36,8 @@ export function scegliDaWeb(): Promise<Scatto | null> {
       const file = input.files?.[0];
       if (!file) return ok(null);
       const tipo = tipoDaNome(file.name);
-      if (!tipo) return no(new Error("formato " + file.type));
-      const base = { uri: g.URL.createObjectURL(file), tipo, video: !eFoto(tipo), nome: file.name, secondi: 0 };
-      if (base.video) return ok({ ...base, rapporto: 0 });
-      const img = new g.Image();
-      img.onload = () => ok({ ...base, rapporto: img.naturalWidth / img.naturalHeight });
-      img.onerror = () => ok({ ...base, rapporto: 0 }); // per esempio HEIC su Chrome
-      img.src = base.uri;
+      if (!tipo) return no(new Error("formato " + file.name));
+      ok({ uri: g.URL.createObjectURL(file), tipo });
     };
     input.click();
   });
