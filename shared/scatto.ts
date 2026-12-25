@@ -31,3 +31,10 @@ export const inviaRpc = defineRpc({
   input: z.object({ id, tipo, agentId: z.string(), lingua: z.enum(["en", "it"]) }),
   output: z.object({}),
 });
+
+// Toglie un file arrivato a metà, quando il caricamento viene annullato.
+export const buttaRpc = defineRpc({
+  name: "scatto.butta",
+  input: z.object({ id, tipo }),
+  output: z.object({}),
+});

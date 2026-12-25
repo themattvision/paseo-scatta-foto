@@ -1,9 +1,9 @@
-import { access, appendFile, mkdir, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { type caricaRpc, eFoto, type inviaRpc, type TipoFile } from "../shared/scatto";
+import { type buttaRpc, type caricaRpc, eFoto, type inviaRpc, type TipoFile } from "../shared/scatto";
 
 // Forma minima di ciò che usiamo di paseo, per non importare @getpaseo/client.
 type PaseoLike = {
@@ -29,6 +29,11 @@ export async function carica({ id, tipo, primo, base64 }: RpcInput<typeof carica
     await appendFile(path, bytes);
   }
   return { path };
+}
+
+export async function butta({ id, tipo }: RpcInput<typeof buttaRpc>) {
+  await rm(percorso(id, tipo), { force: true });
+  return {};
 }
 
 const messaggio = {

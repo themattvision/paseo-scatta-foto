@@ -7,11 +7,11 @@ import {
 } from "@getpaseo/plugin/client";
 import { ComposerPill, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { ActivityIndicator, Platform } from "react-native";
 import { Avviso, caricaFile, fotocameraNativa, scattaNativo, type Scelto, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
-import { caricaRpc, inviaRpc } from "./shared/scatto";
+import { buttaRpc, caricaRpc, inviaRpc } from "./shared/scatto";
 
 const web = Platform.OS === "web";
 
@@ -33,7 +33,19 @@ function useAllega(agentId: string) {
   };
 }
 
-/** Pulsante di sola icona. Durante il caricamento mostra la rotella e la percentuale, poi una spunta. */
+const Rotella = ({ color }: { color: string }) => <ActivityIndicator size="small" color={color} />;
+// Rossa, per non confonderla con la spunta di caricamento riuscito.
+const CONFERMA = {
+  svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+};
+const RIPENSA = 3000; // quanto restano la X e la conferma prima di tornare al caricamento
+
+type Fase = "fermo" | "carico" | "annulla" | "conferma" | "fatto";
+
+/**
+ * Pulsante di sola icona. Mentre carica mostra la rotella e la percentuale, poi una spunta.
+ * Toccato mentre carica mostra la X, poi la spunta rossa di conferma, e al terzo tocco annulla.
+ */
 function Pulsante(p: {
   agentId: string;
   icona: string;
@@ -42,10 +54,13 @@ function Pulsante(p: {
   scegli: () => Promise<Scelto | null>;
 }) {
   const { carica, allega } = useAllega(p.agentId);
+  const butta = useRpc(buttaRpc);
   const { t } = useTranslation(testi);
   const toast = useToast();
   const [percento, setPercento] = useState<number | null>(null);
-  const [fatto, setFatto] = useState(false);
+  const [fase, setFase] = useState<Fase>("fermo");
+  // Il caricamento di adesso. Uno annullato non è più questo, e quello che gli resta da fare non tocca il pulsante.
+  const corsa = useRef<object | null>(null);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -54,30 +69,58 @@ function Pulsante(p: {
     };
   }, []);
   useEffect(() => {
-    if (!fatto) return;
-    const fine = setTimeout(() => setFatto(false), 1500);
+    if (fase === "fermo" || fase === "carico") return;
+    const fine = setTimeout(() => setFase(fase === "fatto" ? "fermo" : "carico"), fase === "fatto" ? 1500 : RIPENSA);
     return () => clearTimeout(fine);
-  }, [fatto]);
+  }, [fase]);
+
+  const chiudi = (esito: Fase) => {
+    corsa.current = null;
+    setPercento(null);
+    setFase(esito);
+  };
+
+  const avvia = async () => {
+    const questa = {};
+    const mia = () => corsa.current === questa;
+    corsa.current = questa;
+    setFase("carico");
+    let scelto: Scelto | null = null;
+    try {
+      scelto = await p.scegli();
+      if (!mia()) return;
+      if (!scelto) return chiudi("fermo");
+      const path = await caricaFile(scelto, carica, butta, setPercento, () => vivo.current && mia());
+      await allega(path);
+      chiudi("fatto");
+    } catch (e) {
+      if (!mia()) return;
+      console.error("[scatta-foto]", e);
+      toast.error(t(e instanceof Avviso ? e.chiave : scelto ? "erroreInvio" : p.errore));
+      chiudi("fermo");
+    }
+  };
+
+  const aspetto = {
+    fermo: [p.icona, p.titolo],
+    carico: [Rotella, "fermare"],
+    annulla: ["X", "annulla"],
+    conferma: [CONFERMA, "confermaAnnulla"],
+    fatto: ["Check", p.titolo],
+  } as const;
+  const [icona, titolo] = aspetto[fase];
 
   return (
     <ComposerPill
-      icon={fatto ? "Check" : p.icona}
+      icon={icona}
       label={percento === null ? "" : percento + "%"}
-      title={t(p.titolo)}
-      // La promise fa comparire la rotella di Paseo, anche mentre il telefono prepara il video.
-      onPress={async () => {
-        let scelto: Scelto | null = null;
-        try {
-          scelto = await p.scegli();
-          if (!scelto) return;
-          await allega(await caricaFile(scelto, carica, setPercento, () => vivo.current));
-          setFatto(true);
-        } catch (e) {
-          console.error("[scatta-foto]", e);
-          toast.error(t(e instanceof Avviso ? e.chiave : scelto ? "erroreInvio" : p.errore));
-        } finally {
-          setPercento(null);
-        }
+      title={t(titolo)}
+      // Senza tornare la promise, altrimenti Paseo spegne il pulsante e non si può più annullare.
+      onPress={() => {
+        if (fase === "carico") setFase("annulla");
+        else if (fase === "annulla") setFase("conferma");
+        else if (fase === "conferma") chiudi("fermo");
+        else void avvia();
       }}
     />
   );

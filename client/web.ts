@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
-import { LATO, type Scelto } from "./nativo";
+import { type Scelto } from "./nativo";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
@@ -21,19 +21,18 @@ const PEZZO = 768 * 1024;
 // shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
 const DURATA_MAX = 120;
 
-/** Riduce la foto prima di caricarla. Torna null se il browser non la apre (HEIC) o se non ci guadagna. */
+/** Alleggerisce la foto senza rimpicciolirla. Torna null se il browser non la apre (HEIC) o se non ci guadagna. */
 async function alleggerisci(file: any): Promise<any> {
   const g = globalThis as any;
   try {
     const foto = await g.createImageBitmap(file);
-    const scala = Math.min(1, LATO / Math.max(foto.width, foto.height));
     const tela = g.document.createElement("canvas");
-    tela.width = Math.round(foto.width * scala);
-    tela.height = Math.round(foto.height * scala);
+    tela.width = foto.width;
+    tela.height = foto.height;
     const c = tela.getContext("2d");
     c.fillStyle = "#fff"; // il JPEG non ha trasparenza
     c.fillRect(0, 0, tela.width, tela.height);
-    c.drawImage(foto, 0, 0, tela.width, tela.height);
+    c.drawImage(foto, 0, 0);
     foto.close();
     const blob: any = await new Promise((ok) => tela.toBlob(ok, "image/jpeg", 0.8));
     return blob && blob.size < file.size ? blob : null;
@@ -44,7 +43,7 @@ async function alleggerisci(file: any): Promise<any> {
 
 /**
  * Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await.
- * shortcut: i browser prima del 2023 non avvisano se si annulla, il pulsante resta in attesa fino al ricaricamento.
+ * I browser prima del 2023 non avvisano se si annulla: il pulsante resta in attesa e si ferma toccandolo.
  */
 export function scegliDaWeb(): Promise<Scelto | null> {
   const g = globalThis as any;

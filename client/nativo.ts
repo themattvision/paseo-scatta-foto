@@ -17,38 +17,17 @@ export type Pezzo = { id: string; tipo: TipoFile; primo: boolean; base64: string
 const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
 const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
-// quality sotto 1 dà JPEG e mai HEIC. Il preset 4 dà H.264 a 480p, circa 27 MB al minuto contro
-// gli 80 del 720p (misurato su riprese vere dell'iPhone). Vale solo su iOS, Android non comprime i video.
-const QUALITA = { quality: 0.8, videoExportPreset: 4 };
-/** Lato lungo massimo delle foto, più di quanto un agente riesce a vedere. */
-export const LATO = 2048;
+// Alleggerire senza rimpicciolire (scelta di Matteo). quality sotto 1 dà un JPEG a grandezza piena, mai HEIC.
+// I video passano come sono (preset 0): a pari risoluzione iOS non li fa più leggeri, misurato 28,2 MB
+// prima e dopo in H.264 e 35,6 in HEVC, e ricodificarli farebbe solo aspettare.
+const QUALITA = { quality: 0.8, videoExportPreset: 0 };
 
-/** Riduce la foto prima di caricarla. Se il modulo manca o fallisce si carica l'originale. */
-async function alleggerisci(uri: string, larga: number, alta: number): Promise<Scelto | null> {
-  const riduttore = g.expo?.modules?.ExpoImageManipulator;
-  if (typeof riduttore?.manipulate !== "function") return null;
-  try {
-    const lavoro = riduttore.manipulate(uri);
-    if (Math.max(larga, alta) > LATO) lavoro.resize(larga >= alta ? { width: LATO } : { height: LATO });
-    const foto = await lavoro.renderAsync();
-    const esito = await foto.saveAsync({ format: "jpeg", compress: 0.7 });
-    lavoro.release?.();
-    foto.release?.();
-    return { uri: esito.uri, tipo: "jpg" };
-  } catch (e) {
-    console.warn("[scatta-foto] foto non ridotta", e);
-    return null;
-  }
-}
-
-async function leggi(esito: any): Promise<Scelto | null> {
+function leggi(esito: any): Scelto | null {
   const asset = esito.canceled ? null : esito.assets?.[0];
   if (!asset) return null;
   const tipo = tipoDaNome(String(asset.uri));
   if (!tipo || eFoto(tipo) === (asset.type === "video")) throw new Error("formato " + asset.uri);
-  // Le GIF restano come sono, altrimenti perdono l'animazione.
-  const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(asset.uri, asset.width, asset.height) : null;
-  return leggera ?? { uri: asset.uri, tipo };
+  return { uri: asset.uri, tipo };
 }
 
 /** Apre la fotocamera di sistema. Torna null se la persona annulla o nega il permesso. */
@@ -100,10 +79,11 @@ export class Avviso extends Error {
   }
 }
 
-/** Carica un file a pezzi e torna il suo percorso sul computer. `avanza` riceve da 0 a 100. */
+/** Carica un file a pezzi e torna il suo percorso sul computer. `avanza` riceve da 0 a 100, `butta` toglie il pezzo già arrivato. */
 export async function caricaFile(
   { uri, tipo }: Scelto,
   carica: (pezzo: Pezzo) => Promise<string>,
+  butta: (file: Pick<Pezzo, "id" | "tipo">) => Promise<unknown>,
   avanza: (percento: number) => void,
   vivo: () => boolean,
 ): Promise<string> {
@@ -116,7 +96,10 @@ export async function caricaFile(
     for (let da = 0; da < blob.size; da += PEZZO) {
       const pezzo = blob.slice(da, Math.min(da + PEZZO, blob.size));
       path = await carica({ id, tipo, primo: da === 0, base64: await inBase64(pezzo) });
-      if (!vivo()) throw new Avviso("interrotto");
+      if (!vivo()) {
+        await butta({ id, tipo }).catch(() => {});
+        throw new Avviso("interrotto");
+      }
       avanza(Math.min(100, Math.round(((da + PEZZO) / blob.size) * 100)));
     }
     return path;
