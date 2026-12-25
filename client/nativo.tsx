@@ -2,7 +2,7 @@ import { type PluginSurfaceProps, useTranslation } from "@getpaseo/plugin/client
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Animated, Easing, Image, Linking, Pressable, Text, View } from "react-native";
-import type { TipoFile } from "../shared/scatto";
+import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
 import { type Chiave, testi } from "./testi";
 
 // Fotocamera nell'app del telefono. I plugin non possono importare moduli nativi, ma l'app di
@@ -22,25 +22,35 @@ export type Azioni = {
   allega: (path: string) => Promise<void>;
 };
 
-export type ScattoNativo = { uri: string; tipo: TipoFile; video: boolean; rapporto: number; secondi: number };
+/** rapporto 0 vuol dire che il file non si può mostrare in anteprima, si vede il nome. */
+export type Scatto = {
+  uri: string;
+  tipo: TipoFile;
+  video: boolean;
+  rapporto: number;
+  secondi: number;
+  nome?: string;
+};
 
 const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
 const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
-export function leggiScatto(asset: any): ScattoNativo {
+export function leggiScatto(asset: any): Scatto {
   const video = asset.type === "video";
-  const est = String(asset.uri).split("?")[0].split(".").pop()?.toLowerCase();
+  const tipo = tipoDaNome(String(asset.uri));
+  if (!tipo || eFoto(tipo) === video) throw new Error("formato " + asset.uri);
   return {
     uri: asset.uri,
     video,
-    tipo: video ? (est === "mov" ? "mov" : "mp4") : est === "png" ? "png" : "jpg",
+    tipo,
+    nome: asset.fileName ?? undefined,
     rapporto: asset.width > 0 && asset.height > 0 ? asset.width / asset.height : 3 / 4,
     secondi: Math.round((asset.duration ?? 0) / 1000),
   };
 }
 
 /** Apre la fotocamera di sistema. Torna null se la persona annulla o nega il permesso. */
-export async function scattaNativo(t: T, modo: Modo): Promise<ScattoNativo | null> {
+export async function scattaNativo(t: T, modo: Modo): Promise<Scatto | null> {
   const permesso = await picker().requestCameraPermissionsAsync();
   if (!permesso.granted) {
     Alert.alert(t("pillola"), t("permessoNativo"), [
@@ -54,6 +64,16 @@ export async function scattaNativo(t: T, modo: Modo): Promise<ScattoNativo | nul
     quality: 0.8, // sotto 1 le foto escono in JPEG, mai in HEIC
     videoMaxDuration: 120,
     videoExportPreset: 6, // H.264 a 720p, circa 60 MB per due minuti
+  });
+  return esito.canceled || !esito.assets?.[0] ? null : leggiScatto(esito.assets[0]);
+}
+
+/** Apre la libreria del telefono. Il selettore di sistema non chiede nessun permesso. */
+export async function scegliNativo(): Promise<Scatto | null> {
+  const esito = await picker().launchImageLibraryAsync({
+    mediaTypes: ["images", "videos"],
+    quality: 0.8,
+    videoExportPreset: 6,
   });
   return esito.canceled || !esito.assets?.[0] ? null : leggiScatto(esito.assets[0]);
 }
@@ -79,7 +99,7 @@ const inBase64 = (blob: any) =>
 
 /** Carica a pezzi. Torna null se `vivo` dice che il pannello è stato chiuso a metà. */
 export async function caricaScatto(
-  scatto: ScattoNativo,
+  scatto: Scatto,
   carica: Azioni["carica"],
   avanza: (quota: number) => void,
   vivo: () => boolean,
@@ -156,17 +176,22 @@ function Tasto(p: {
   );
 }
 
-/** Il foglio dopo lo scatto: anteprima, poi Rifai, Allega o Invia. */
+/** Il foglio dopo lo scatto o la scelta di un file, usato anche nel browser per i file caricati. */
 export function Anteprima({
   theme,
   close,
   iniziale,
   azioni,
+  daFile,
+  ancora,
 }: {
   theme: Theme;
   close: () => void;
-  iniziale: ScattoNativo;
+  iniziale: Scatto;
   azioni: Azioni;
+  daFile: boolean;
+  /** Rifà lo scatto o fa scegliere un altro file. */
+  ancora: () => Promise<Scatto | null>;
 }) {
   const { t } = useTranslation(testi);
   const [scatto, setScatto] = useState(iniziale);
@@ -194,11 +219,11 @@ export function Anteprima({
   const rifai = async () => {
     setStato(null);
     try {
-      const nuovo = await scattaNativo(t, scatto.video ? "video" : "foto");
+      const nuovo = await ancora();
       if (nuovo && vivo.current) setScatto(nuovo);
     } catch (e) {
       console.error("[scatta-foto]", e);
-      if (vivo.current) setStato({ testo: t("erroreNativo"), errore: true });
+      if (vivo.current) setStato({ testo: t(daFile ? "erroreFile" : "erroreNativo"), errore: true });
     }
   };
 
@@ -224,7 +249,8 @@ export function Anteprima({
   };
 
   // La cornice prende la forma della foto, così una foto orizzontale non ha fasce vuote.
-  const altezza = scatto.video ? 180 : Math.min(300, largo ? largo / scatto.rapporto : 300);
+  const senzaAnteprima = scatto.video || !scatto.rapporto;
+  const altezza = senzaAnteprima ? 180 : Math.min(300, largo ? largo / scatto.rapporto : 300);
   return (
     <View style={{ padding: 16, gap: 8 }}>
       <Animated.View
@@ -242,18 +268,20 @@ export function Anteprima({
           transform: [{ scale: entra.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
         }}
       >
-        {scatto.video ? (
+        {senzaAnteprima ? (
           <>
-            <Icon name="Video" size={40} color={theme.colors.foreground} />
+            <Icon name={scatto.video ? "Video" : "Image"} size={40} color={theme.colors.foreground} />
             <Text
+              numberOfLines={1}
               style={{
+                paddingHorizontal: 16,
                 color: theme.colors.foreground,
-                fontSize: 24,
+                fontSize: scatto.secondi ? 24 : 16,
                 fontWeight: "600",
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {tempo(scatto.secondi)}
+              {scatto.secondi ? tempo(scatto.secondi) : scatto.nome}
             </Text>
           </>
         ) : (
@@ -292,7 +320,7 @@ export function Anteprima({
         {stato?.testo ?? ""}
       </Text>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Tasto theme={theme} fermo={fermo} icona="RotateCcw" testo={t("rifai")} onPress={rifai} />
+        <Tasto theme={theme} fermo={fermo} icona={daFile ? "Images" : "RotateCcw"} testo={t(daFile ? "cambia" : "rifai")} onPress={rifai} />
         <Tasto theme={theme} fermo={fermo} icona="Paperclip" testo={t("allega")} onPress={() => consegna("allega")} />
         <Tasto theme={theme} fermo={fermo} icona="ArrowUp" testo={t("invia")} verde onPress={() => consegna("invia")} />
       </View>

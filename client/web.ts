@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
-import type { TipoFile } from "../shared/scatto";
+import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
+import type { Scatto } from "./nativo";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
@@ -19,6 +20,30 @@ export type Azioni = {
 const PEZZO = 768 * 1024;
 // shortcut: due minuti, circa 60 MB. Oltre serve un caricamento che riprende dopo un'interruzione.
 const DURATA_MAX = 120;
+
+/** Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await. */
+export function scegliDaWeb(): Promise<Scatto | null> {
+  const g = globalThis as any;
+  const input = g.document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*,video/*";
+  return new Promise((ok, no) => {
+    input.oncancel = () => ok(null);
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return ok(null);
+      const tipo = tipoDaNome(file.name);
+      if (!tipo) return no(new Error("formato " + file.type));
+      const base = { uri: g.URL.createObjectURL(file), tipo, video: !eFoto(tipo), nome: file.name, secondi: 0 };
+      if (base.video) return ok({ ...base, rapporto: 0 });
+      const img = new g.Image();
+      img.onload = () => ok({ ...base, rapporto: img.naturalWidth / img.naturalHeight });
+      img.onerror = () => ok({ ...base, rapporto: 0 }); // per esempio HEIC su Chrome
+      img.src = base.uri;
+    };
+    input.click();
+  });
+}
 
 // Fotocamera come pannello raccolto al centro, sopra la chat.
 export async function apriFotocamera({ modo: iniziale, t, carica, invia, allega }: Azioni): Promise<void> {

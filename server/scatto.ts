@@ -33,14 +33,14 @@ export async function carica({ id, tipo, primo, base64 }: RpcInput<typeof carica
 
 const messaggio = {
   en: {
-    foto: (p: string) => `I took a photo with my camera. The file is ${p}. Open it and look at what it shows.`,
+    foto: (p: string) => `I am sending you a photo. The file is ${p}. Open it and look at what it shows.`,
     video: (p: string) =>
-      `I recorded a video with my camera. The file is ${p}. Watch it, and if you cannot open videos directly extract some frames with ffmpeg and transcribe the audio.`,
+      `I am sending you a video. The file is ${p}. Watch it, and if you cannot open videos directly extract some frames with ffmpeg and transcribe the audio.`,
   },
   it: {
-    foto: (p: string) => `Ho scattato una foto con la fotocamera. Il file è ${p}. Aprila e guarda cosa mostra.`,
+    foto: (p: string) => `Ti mando una foto. Il file è ${p}. Aprila e guarda cosa mostra.`,
     video: (p: string) =>
-      `Ho registrato un video con la fotocamera. Il file è ${p}. Guardalo, e se non puoi aprire i video direttamente estrai alcuni fotogrammi con ffmpeg e trascrivi l'audio.`,
+      `Ti mando un video. Il file è ${p}. Guardalo, e se non puoi aprire i video direttamente estrai alcuni fotogrammi con ffmpeg e trascrivi l'audio.`,
   },
 };
 

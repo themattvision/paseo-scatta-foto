@@ -4,6 +4,7 @@ const en = {
   pillola: "Camera",
   apriFoto: "Take a photo",
   apriVideo: "Record a video",
+  apriCarica: "Upload a photo or video",
   titolo: "Take a photo or record a video",
   foto: "Photo",
   video: "Video",
@@ -18,6 +19,7 @@ const en = {
   registra: "Start recording",
   ferma: "Stop recording",
   rifai: "Retake",
+  cambia: "Change",
   allega: "Attach",
   invia: "Send",
   nonPronta: "The camera is not ready yet.",
@@ -34,13 +36,15 @@ const en = {
   permessoNativo: "Paseo cannot use the camera. Allow it in the phone settings, then try again.",
   impostazioni: "Open settings",
   erroreNativo: "The camera did not open. Try again.",
-  troppoGrande: "This video is too long to send. Record a shorter one.",
+  erroreFile: "This file did not open. Choose a photo or a video.",
+  troppoGrande: "This file is too big to send. The limit is 200 MB.",
 };
 
 const it: Record<keyof typeof en, string> = {
   pillola: "Fotocamera",
   apriFoto: "Scatta una foto",
   apriVideo: "Registra un video",
+  apriCarica: "Carica una foto o un video",
   titolo: "Scatta una foto o registra un video",
   foto: "Foto",
   video: "Video",
@@ -55,6 +59,7 @@ const it: Record<keyof typeof en, string> = {
   registra: "Avvia la registrazione",
   ferma: "Ferma la registrazione",
   rifai: "Rifai",
+  cambia: "Cambia",
   allega: "Allega",
   invia: "Invia",
   nonPronta: "La fotocamera non è ancora pronta.",
@@ -71,7 +76,8 @@ const it: Record<keyof typeof en, string> = {
   permessoNativo: "Paseo non può usare la fotocamera. Consentila nelle impostazioni del telefono, poi riprova.",
   impostazioni: "Apri le impostazioni",
   erroreNativo: "La fotocamera non si è aperta. Riprova.",
-  troppoGrande: "Questo video è troppo lungo da mandare. Registrane uno più corto.",
+  erroreFile: "Questo file non si è aperto. Scegli una foto o un video.",
+  troppoGrande: "Questo file è troppo grande da mandare. Il limite è 200 MB.",
 };
 
 export type Chiave = keyof typeof en;

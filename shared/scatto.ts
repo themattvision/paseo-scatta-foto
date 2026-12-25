@@ -3,9 +3,19 @@ import { z } from "zod";
 
 // L'id finisce nel nome del file, quindi niente barre né punti.
 const id = z.string().regex(/^[0-9a-z-]{8,40}$/);
-const tipo = z.enum(["png", "jpg", "mp4", "webm", "mov"]);
+// Elenco chiuso, perché il tipo diventa l'estensione del file sul computer.
+const FOTO = ["png", "jpg", "gif", "webp", "heic", "avif", "tiff", "bmp"] as const;
+const VIDEO = ["mp4", "webm", "mov", "m4v", "mkv", "avi", "3gp"] as const;
+const tipo = z.enum([...FOTO, ...VIDEO]);
 export type TipoFile = z.infer<typeof tipo>;
-export const eFoto = (t: TipoFile) => t === "png" || t === "jpg";
+export const eFoto = (t: TipoFile) => (FOTO as readonly string[]).includes(t);
+
+/** Il tipo dal nome del file, null se non è una foto o un video che conosciamo. */
+export function tipoDaNome(nome: string): TipoFile | null {
+  const est = nome.split(/[?#]/)[0].split(".").pop()?.toLowerCase() ?? "";
+  const pari: Record<string, string> = { jpeg: "jpg", heif: "heic", tif: "tiff" };
+  return tipo.safeParse(pari[est] ?? est).data ?? null;
+}
 
 // Carica foto e video a pezzi, perché un video non sta in un messaggio solo.
 // Torna il percorso del file, che Allega incolla nel messaggio come un drag and drop.
