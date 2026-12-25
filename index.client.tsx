@@ -7,7 +7,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { ComposerPill, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { Avviso, caricaFile, fotocameraNativa, scattaNativo, type Scelto, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
@@ -33,7 +33,12 @@ function useAllega(agentId: string) {
   };
 }
 
-const Rotella = ({ color }: { color: string }) => <ActivityIndicator size="small" color={color} />;
+/** La rotella di sistema è di 20 punti, più grande dello spazio dell'icona, che la taglierebbe. */
+const Rotella = ({ size, color }: { size: number; color: string }) => (
+  <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <ActivityIndicator size="small" color={color} style={{ flexShrink: 0, transform: [{ scale: size / 20 }] }} />
+  </View>
+);
 // Rossa, per non confonderla con la spunta di caricamento riuscito.
 const CONFERMA = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
