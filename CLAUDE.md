@@ -3,9 +3,9 @@
 Plugin Paseo. Aggiunge tre pulsanti di sola icona sopra il composer, fotocamera per le foto, videocamera per i video e upload per una foto o un video già pronti. Al clic apre una fotocamera (nel browser quella del plugin, nell'app del telefono quella di sistema), scatti una foto o registri un video e lo mandi all'agente o lo alleghi al messaggio.
 
 ## Com'è fatto
-- `index.client.tsx` — le tre pillole (un solo `addComposerPillItem`, `label=""` per avere solo l'icona). Su web apre `web.ts`, nell'app del telefono `nativo.tsx`. Usa `useComposers({agentId})` per l'Allega e due RPC.
+- `index.client.tsx` — le tre pillole (un solo `addComposerPillItem`, `label=""` per avere solo l'icona). Su web apre `web.ts`, nell'app del telefono `nativo.ts`. Usa `useComposers({agentId})` per l'Allega e due RPC.
 - `client/web.ts` — tutta la fotocamera, come overlay nel DOM. Gira SOLO su web (`Platform.OS === "web"`), tutto il DOM via `(globalThis as any)` perché il tsconfig non ha la lib DOM.
-- `client/nativo.tsx` — la fotocamera nell'app del telefono e il foglio con Rifai, Allega e Invia.
+- `client/nativo.ts` — fotocamera e libreria nell'app del telefono, e il caricamento a pezzi usato anche dall'upload nel browser.
 - `client/testi.ts` — tutti i testi, inglese di default e italiano se l'app è in italiano. Mai testi fissi in `web.ts`.
 - `client/scatto-suono.ts` — lo scatto reflex reale della Banca Suoni (`oggetti-e-tastiera/scatto-reflex.m4a`) incorporato come data URL base64, così suona nel browser senza file esterni.
 - `shared/scatto.ts` — `caricaRpc` (un pezzo di file per volta, 768 KB, torna il percorso) e `inviaRpc` (manda all'agente un file già caricato). Foto e video fanno la stessa strada.
@@ -25,7 +25,8 @@ Plugin Paseo. Aggiunge tre pulsanti di sola icona sopra il composer, fotocamera 
 - Banco di prova, un progetto Expo con la stessa SDK dell'app Paseo, alias metro di `@getpaseo/plugin/*` verso piccoli sostituti e `launchImageLibraryAsync` al posto della fotocamera.
 
 ## Decisioni di Matteo (24 dic 2026)
-- Tre pulsanti di SOLA ICONA, senza testo, fotocamera, videocamera e upload (25 dic 2026). L'upload apre la libreria del telefono o la scelta file del browser, un file per volta, massimo 200 MB, e usa il foglio di `nativo.tsx` anche sul web. I formati ammessi sono l'elenco chiuso di `shared/scatto.ts`. Il nome resta solo per il mouse e gli screen reader. Nel browser il selettore Foto e Video nel pannello resta.
+- NIENTE anteprima per l'upload e per tutti i pulsanti nell'app del telefono (25 dic 2026). Il file si carica subito e il percorso finisce nel messaggio, poi lo manda lui. Il riscontro sta nel pulsante premuto, rotella e percentuale (la rotella è di `ComposerPill` finché `onPress` è in attesa, il numero è `label`), poi una spunta. Il pannello con anteprima resta solo per fotocamera e video nel browser.
+- Tre pulsanti di SOLA ICONA, senza testo, fotocamera, videocamera e upload (25 dic 2026). L'upload apre la libreria del telefono o la scelta file del browser, un file per volta, massimo 200 MB,. I formati ammessi sono l'elenco chiuso di `shared/scatto.ts`. Il nome resta solo per il mouse e gli screen reader. Nel browser il selettore Foto e Video nel pannello resta.
 - Selettore Foto e Video in testata, scatto rosso per il video (25 dic 2026).
 - Pannello raccolto al centro, NON a tutto schermo.
 - Conto alla rovescia 3-2-1 SPENTO di default, si accende col tasto timer in alto.
