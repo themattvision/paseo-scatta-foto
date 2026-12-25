@@ -19,9 +19,10 @@ const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "sc
 const percorso = (id: string, tipo: TipoFile) =>
   join(CARTELLA, `${eFoto(tipo) ? "foto" : "video"}-${id}.${tipo}`);
 
-// I file che stanno arrivando. Se i pezzi smettono (telefono spento, app chiusa) il file a metà si toglie da solo.
-const ABBANDONATO = 5 * 60_000;
-const inArrivo = new Map<string, { mancano: number; scade?: NodeJS.Timeout }>();
+// I file che stanno arrivando. Il telefono può sparire a lungo (si passa a un'altra app) e poi riprendere,
+// quindi il file a metà si toglie da solo solo dopo molte ore.
+const ABBANDONATO = 12 * 60 * 60_000;
+const inArrivo = new Map<string, { avuti: Set<number>; mancano: number; scade?: NodeJS.Timeout }>();
 
 async function togli(path: string) {
   clearTimeout(inArrivo.get(path)?.scade);
@@ -32,25 +33,30 @@ async function togli(path: string) {
 export async function carica(pezzo: RpcInput<typeof caricaRpc>) {
   const { id, tipo, da, totale, byte } = spacca(pezzo);
   const path = percorso(id, tipo);
-  if (da === 0) {
+  let arrivo = inArrivo.get(path);
+  const nuovo = !arrivo && da === 0;
+  if (nuovo) {
     await mkdir(CARTELLA, { recursive: true });
-    inArrivo.set(path, { mancano: totale });
+    inArrivo.set(path, (arrivo = { avuti: new Set(), mancano: totale }));
   }
-  const arrivo = inArrivo.get(path);
   if (!arrivo) throw new Error("caricamento interrotto");
+  // Un pezzo già scritto torna quando il collegamento cade prima della conferma.
+  if (arrivo.avuti.has(da)) return { path };
   clearTimeout(arrivo.scade);
   arrivo.scade = setTimeout(() => void togli(path), ABBANDONATO);
   // Ogni pezzo va al suo posto, così possono arrivarne più d'uno insieme.
-  const file = await open(path, da === 0 ? "w" : "r+");
+  const file = await open(path, nuovo ? "w" : "r+");
   try {
     await file.write(byte, 0, byte.length, da);
   } finally {
     await file.close();
   }
-  arrivo.mancano -= byte.length;
+  if (!arrivo.avuti.has(da)) arrivo.mancano -= byte.length;
+  arrivo.avuti.add(da);
   if (arrivo.mancano <= 0) {
+    // Completo: il file resta. Lo si dimentica più tardi, l'ultimo pezzo può ancora tornare.
     clearTimeout(arrivo.scade);
-    inArrivo.delete(path);
+    arrivo.scade = setTimeout(() => inArrivo.delete(path), ABBANDONATO);
   }
   return { path };
 }

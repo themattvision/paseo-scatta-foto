@@ -1,37 +1,42 @@
 import {
   type PluginClientContext,
   type PluginComposerPillItemProps,
-  useComposers,
   useRpc,
   useTranslation,
 } from "@getpaseo/plugin/client";
 import { ComposerPill, useToast } from "@getpaseo/plugin/client/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
-import { Avviso, caricaFile, type Scelto } from "./client/carica";
+import { Avviso, type Scelto } from "./client/carica";
+import * as corse from "./client/corse";
 import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
 import { buttaRpc, caricaRpc, inviaRpc } from "./shared/scatto";
 
 const web = Platform.OS === "web";
+let composersDi: PluginClientContext["composers"];
 
 /** Carica un file sul computer e ne scrive il percorso nel messaggio, come un drag and drop. */
 function useAllega(agentId: string) {
   const carica = useRpc(caricaRpc);
   const butta = useRpc(buttaRpc);
-  // Un caricamento dura a lungo: legge sempre il composer di adesso.
-  const adesso = useComposers({ agentId });
-  const composers = useRef(adesso);
-  composers.current = adesso;
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+    };
+  }, []);
   return {
     carica,
     butta,
     allega: async (path: string) => {
-      const composer = composers.current[0];
+      // Vale anche se nel frattempo si è passati a un'altra chat.
+      const composer = composersDi({ agentId })[0];
       if (!composer) throw new Error("composer non trovato");
       composer.insertText(path + " ");
-      await composer.focus().catch(() => {});
+      if (vivo.current) await composer.focus().catch(() => {});
     },
   };
 }
@@ -57,11 +62,9 @@ const anello = (percento: number) => {
 };
 const RIPENSA = 3000; // quanto restano la X e la conferma prima di tornare al caricamento
 
-type Fase = "fermo" | "carico" | "annulla" | "conferma" | "fatto";
-
 /**
  * Pulsante di sola icona. Prima prepara il file (rotella e «Preparo»), poi carica (cerchio che si
- * riempie e percentuale), poi mostra una spunta.
+ * riempie e percentuale), poi mostra una spunta. Se il collegamento cade torna la rotella finché non riprende.
  * Toccato mentre carica mostra la X, poi la spunta rossa di conferma, e al terzo tocco annulla.
  */
 function Pulsante(p: {
@@ -71,75 +74,57 @@ function Pulsante(p: {
   errore: Chiave;
   scegli: () => Promise<Scelto | null>;
 }) {
-  const { carica, butta, allega } = useAllega(p.agentId);
+  const azioni = useAllega(p.agentId);
   const { t } = useTranslation(testi);
   const toast = useToast();
-  const [percento, setPercento] = useState<number | null>(null);
-  const [fase, setFase] = useState<Fase>("fermo");
-  // Il caricamento di adesso. Uno annullato non è più questo, e quello che gli resta da fare non tocca il pulsante.
-  const corsa = useRef<object | null>(null);
-  const vivo = useRef(true);
+  const chiave = p.agentId + p.titolo;
+  const leggi = () => corse.leggi(chiave);
+  const corsa = useSyncExternalStore(corse.ascolta, leggi, leggi);
+  const [chiede, setChiede] = useState<null | "annulla" | "conferma">(null);
   useEffect(() => {
-    vivo.current = true;
-    return () => {
-      vivo.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (fase === "fermo" || fase === "carico") return;
-    const fine = setTimeout(() => setFase(fase === "fatto" ? "fermo" : "carico"), fase === "fatto" ? 1500 : RIPENSA);
+    if (!chiede) return;
+    const fine = setTimeout(() => setChiede(null), RIPENSA);
     return () => clearTimeout(fine);
-  }, [fase]);
+  }, [chiede]);
 
-  const chiudi = (esito: Fase) => {
-    corsa.current = null;
-    setPercento(null);
-    setFase(esito);
+  const errore = (e: unknown, scelto: boolean) => {
+    console.error("[scatta-foto]", e);
+    toast.error(t(e instanceof Avviso ? e.chiave : scelto ? "erroreInvio" : p.errore));
   };
 
-  const avvia = async () => {
-    const questa = {};
-    const mia = () => corsa.current === questa;
-    corsa.current = questa;
-    setFase("carico");
-    let scelto: Scelto | null = null;
-    try {
-      scelto = await p.scegli();
-      if (!mia()) return;
-      if (!scelto) return chiudi("fermo");
-      const { path } = await caricaFile(scelto, carica, butta, setPercento, () => vivo.current && mia());
-      await allega(path);
-      chiudi("fatto");
-    } catch (e) {
-      if (!mia()) return;
-      console.error("[scatta-foto]", e);
-      toast.error(t(e instanceof Avviso ? e.chiave : scelto ? "erroreInvio" : p.errore));
-      chiudi("fermo");
+  const premi = () => {
+    if (!corsa) {
+      setChiede(null);
+      void corse.avvia(chiave, { scegli: p.scegli, errore, ...azioni });
+    }
+    // Un tocco per annullare arrivato a file appena finito non deve farne partire un altro.
+    else if (corsa.fatta) return;
+    else if (!chiede) setChiede("annulla");
+    else if (chiede === "annulla") setChiede("conferma");
+    else {
+      setChiede(null);
+      corse.ferma(chiave);
     }
   };
 
-  const aspetto = {
-    fermo: [p.icona, p.titolo],
-    carico: [percento === null ? Rotella : anello(percento), "fermare"],
-    annulla: ["X", "annulla"],
-    conferma: [CONFERMA, "confermaAnnulla"],
-    fatto: ["Check", p.titolo],
-  } as const;
-  const [icona, titolo] = aspetto[fase];
+  const percento = corsa?.percento ?? null;
+  const [icona, titolo]: [ComponentProps<typeof ComposerPill>["icon"], Chiave] = !corsa
+    ? [p.icona, p.titolo]
+    : corsa.fatta
+      ? ["Check", p.titolo]
+      : chiede === "annulla"
+        ? ["X", "annulla"]
+        : chiede === "conferma"
+          ? [CONFERMA, "confermaAnnulla"]
+          : [percento === null || corsa.sospesa ? Rotella : anello(percento), "fermare"];
 
   return (
     <ComposerPill
       icon={icona}
-      label={fase === "fermo" || fase === "fatto" ? "" : percento === null ? t("preparo") : percento + "%"}
+      label={!corsa || corsa.fatta ? "" : percento === null ? t("preparo") : percento + "%"}
       title={t(titolo)}
       // Senza tornare la promise, altrimenti Paseo spegne il pulsante e non si può più annullare.
-      onPress={() => {
-        if (fase === "carico") setFase("annulla");
-        else if (fase === "annulla") setFase("conferma");
-        else if (fase === "conferma") chiudi("fermo");
-        // Un tocco per annullare arrivato a file appena finito non deve farne partire un altro.
-        else if (fase === "fermo") void avvia();
-      }}
+      onPress={premi}
     />
   );
 }
@@ -199,9 +184,14 @@ function Pulsanti({ agentId }: PluginComposerPillItemProps) {
 export default function contribute(client: PluginClientContext) {
   // Un'app del telefono senza il modulo fotocamera: meglio nessun pulsante che uno che non fa niente.
   if (!web && !fotocameraNativa()) return () => {};
-  return client.addComposerPillItem({
+  composersDi = (chi) => client.composers(chi);
+  const togli = client.addComposerPillItem({
     id: "scatta-foto",
     title: testi.message("pillola"),
     Component: Pulsanti,
   });
+  return () => {
+    togli();
+    corse.fermaTutte();
+  };
 }

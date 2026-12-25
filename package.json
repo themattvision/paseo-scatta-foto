@@ -20,7 +20,8 @@
     "assets/"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npx -y esbuild@0.25 prova/riprende.ts --bundle --platform=node --alias:react-native=./prova/react-native.ts --outfile=node_modules/.cache/riprende.cjs --log-level=error && node node_modules/.cache/riprende.cjs"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.21.1",
