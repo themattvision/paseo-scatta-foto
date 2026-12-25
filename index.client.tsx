@@ -120,7 +120,8 @@ function Pulsante(p: {
         if (fase === "carico") setFase("annulla");
         else if (fase === "annulla") setFase("conferma");
         else if (fase === "conferma") chiudi("fermo");
-        else void avvia();
+        // Un tocco per annullare arrivato a file appena finito non deve farne partire un altro.
+        else if (fase === "fermo") void avvia();
       }}
     />
   );

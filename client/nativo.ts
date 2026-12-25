@@ -112,17 +112,20 @@ export async function caricaFile(
   try {
     if (blob.size > MASSIMO) throw new Avviso("troppoGrande");
     const id = Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
-    let path = "";
-    for (let da = 0; da < blob.size; da += PEZZO) {
-      const pezzo = blob.slice(da, Math.min(da + PEZZO, blob.size));
-      path = await carica({ id, tipo, primo: da === 0, base64: await inBase64(pezzo) });
-      if (!vivo()) {
-        await butta({ id, tipo }).catch(() => {});
-        throw new Avviso("interrotto");
+    try {
+      let path = "";
+      for (let da = 0; da < blob.size; da += PEZZO) {
+        const pezzo = blob.slice(da, Math.min(da + PEZZO, blob.size));
+        path = await carica({ id, tipo, primo: da === 0, base64: await inBase64(pezzo) });
+        if (!vivo()) throw new Avviso("interrotto");
+        avanza(Math.min(100, Math.round(((da + PEZZO) / blob.size) * 100)));
       }
-      avanza(Math.min(100, Math.round(((da + PEZZO) / blob.size) * 100)));
+      return path;
+    } catch (e) {
+      // Annullato o caduto a metà: sul computer non deve restare un file rotto.
+      void butta({ id, tipo }).catch(() => {});
+      throw e;
     }
-    return path;
   } finally {
     blob.close?.();
   }
