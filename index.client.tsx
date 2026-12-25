@@ -46,13 +46,13 @@ const Rotella = ({ size, color }: { size: number; color: string }) => (
 const CONFERMA = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
 };
-/** Cerchio che si riempie, a scatti del 5% perché Paseo tiene in memoria ogni icona diversa. */
+/** Cerchio che si riempie, a scatti del 5% perché Paseo tiene in memoria ogni icona diversa. Serve `opacity`, iOS ignora `stroke-opacity`. */
 const anello = (percento: number) => {
   const cerchio = (altro: string) =>
     `<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" ${altro}/>`;
   const pieno = (Math.round(percento / 5) * 5 * 56.55) / 100;
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${cerchio('stroke-opacity="0.25"')}${cerchio(`stroke-dasharray="${pieno} 56.55" transform="rotate(-90 12 12)"`)}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${cerchio('opacity="0.25"')}${cerchio(`stroke-dasharray="${pieno} 56.55" transform="rotate(-90 12 12)"`)}</svg>`,
   };
 };
 const RIPENSA = 3000; // quanto restano la X e la conferma prima di tornare al caricamento
