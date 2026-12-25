@@ -49,6 +49,9 @@ Aside non apre `file://`. Per screenshottare un mock, servilo su localhost (`pyt
 ## Distribuzione su tutti i computer
 Il plugin è nell'elenco condiviso `paseo-setup/plugins.json` (24 dic 2026), quindi si installa da solo su ogni computer di Matteo. L'elenco si rigenera SOLO sul Mac principale (mzmac) con `genera-elenco.py`, che legge i plugin installati lì: perciò il plugin deve restare installato su mzmac, altrimenti un rigenera futuro lo toglie. Per modificarlo e ridistribuirlo: push su `main`, poi su ogni host `aggiorna-da-solo.sh` (Mac/VPS) o il task `Paseo Setup Plugin` (Windows).
 
+## Trappola, modifiche che spariscono mentre lavori
+SINTOMO sul Mac mini il plugin torna alla versione vecchia a metà lavoro (25 dic 2026). È il giro di `paseo-setup` ogni 30 minuti, che mette in stash ciò che non è committato. Si recupera con `git stash pop`. Fai commit prima di provare la UI.
+
 ## Registro ufficiale dei plugin
 Nome pubblico «Instant Photo & Video Uploader» (scelta di Matteo del 25 dicembre 2026), in italiano «Foto e video istantanei». L'identificativo `themattvision/scatta-foto` e l'id `paseo-scatta-foto` NON cambiano, altrimenti si rompono installazioni, link e il comando mostrato nel trailer.
 
