@@ -1,12 +1,11 @@
 import { Platform } from "react-native";
-import { type Butta, impacca, type TipoFile } from "../shared/scatto";
+import { type Butta, impacca, MASSIMO, type TipoFile } from "../shared/scatto";
 import type { Chiave } from "./testi";
 
 /** Un file scelto o appena scattato, non ancora caricato. */
 export type Scelto = { uri: string; tipo: TipoFile };
 
 const g = globalThis as any;
-const MASSIMO = 200 * 1024 * 1024;
 const KB = 1024;
 // Paseo cifra ogni messaggio in JavaScript, sullo stesso filo che muove l'interfaccia del telefono: pezzi
 // da 768 KB la bloccavano per secondi. Il pezzo si adatta finché spedirlo costa meno di questi
@@ -15,14 +14,14 @@ const COSTO = 20;
 const PEZZO_MINIMO = 16 * KB;
 const PEZZO_MASSIMO = 512 * KB;
 const IN_VOLO = 1024 * KB; // byte spediti e non ancora confermati, oltre si aspetta
-const RIPROVA = 1000; // ogni quanto si riprova quando il collegamento è caduto
+export const RIPROVA = 1000; // ogni quanto si riprova quando il collegamento è caduto
 
-const aspetta = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+export const aspetta = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 // Riparte appena finita la cifratura. Sul telefono setTimeout aspetta il fotogramma dopo e falserebbe la misura.
 const subitoDopo = () => new Promise<void>((ok) => (g.setImmediate ?? setTimeout)(ok));
 
 /** Legge il file un pezzo alla volta, senza portarlo intero nella memoria del telefono. */
-async function apri(uri: string) {
+export async function apri(uri: string) {
   if (Platform.OS === "web") {
     const blob = await (await g.fetch(uri)).blob();
     return {
@@ -43,6 +42,8 @@ async function apri(uri: string) {
   };
 }
 
+export const nuovoId = () => Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+
 /** Un errore già scritto per la persona, da mostrare così com'è. */
 export class Avviso extends Error {
   constructor(readonly chiave: Chiave) {
@@ -54,7 +55,7 @@ export class Avviso extends Error {
  * È definitivo solo un errore risposto dal computer. Tutto il resto è il collegamento caduto e si riprova, anche
  * «Update the host to use plugin subscriptions», che Paseo dà per qualche istante mentre si ricollega.
  */
-const definitivo = (e: any) => e?.name === "DaemonRpcError";
+export const definitivo = (e: any) => e?.name === "DaemonRpcError";
 
 /**
  * Carica un file sul computer. `avanza` riceve da 0 a 100 e se il caricamento è sospeso, `butta` toglie il
@@ -70,7 +71,7 @@ export async function caricaFile(
 ): Promise<{ id: string; path: string }> {
   const file = await apri(uri);
   const { totale } = file;
-  const id = Date.now() + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+  const id = nuovoId();
   const volo = new Set<Promise<void>>();
   const daRifare: { da: number; quanti: number }[] = [];
   let errore: unknown = null;

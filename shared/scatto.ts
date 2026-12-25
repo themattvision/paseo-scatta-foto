@@ -3,6 +3,7 @@ import { z } from "zod";
 
 // L'id finisce nel nome del file, quindi niente barre né punti.
 const id = z.string().regex(/^[0-9a-z-]{8,40}$/);
+export const MASSIMO = 200 * 1024 * 1024;
 // Elenco chiuso, perché il tipo diventa l'estensione del file sul computer.
 const FOTO = ["png", "jpg", "gif", "webp", "heic", "avif", "tiff", "bmp"] as const;
 const VIDEO = ["mp4", "webm", "mov", "m4v", "mkv", "avi", "3gp"] as const;
@@ -59,3 +60,33 @@ export const buttaRpc = defineRpc({
   output: z.object({}),
 });
 export type Butta = z.infer<typeof buttaRpc.input>;
+
+// PASSAGGIO CIFRATO. Per caricare anche con l'app in secondo piano il telefono deve usare un indirizzo https:
+// cifra il file, lo lascia in pezzi su Scambio e il computer li ritira, li apre e li cancella. La chiave passa solo
+// da qui, dal collegamento cifrato di Paseo. Ogni pezzo è fatto di fette [12 byte di nonce][dati][16 di controllo],
+// AES-256-GCM, legate alla loro posizione nel file.
+export const FETTA = 1024 * 1024;
+const PEZZO = 16 * FETTA;
+export const EXTRA = 28;
+export function taglia(totale: number) {
+  const pezzi: { da: number; quanti: number; cifrati: number }[] = [];
+  for (let da = 0; da < totale; da += PEZZO) {
+    const quanti = Math.min(PEZZO, totale - da);
+    pezzi.push({ da, quanti, cifrati: quanti + EXTRA * Math.ceil(quanti / FETTA) });
+  }
+  return pezzi;
+}
+
+// Apre un passaggio. Torna null se su questo computer Scambio non c'è, e si carica come prima.
+export const apriRpc = defineRpc({
+  name: "scatto.apri",
+  input: z.object({ id, tipo, totale: z.number().int().positive().max(MASSIMO) }),
+  output: z.object({ chiave: z.string(), indirizzi: z.array(z.string()) }).nullable(),
+});
+
+// Il pezzo `n` è su Scambio: il computer lo porta giù e lo mette al suo posto nel file.
+export const ritiraRpc = defineRpc({
+  name: "scatto.ritira",
+  input: z.object({ id, tipo, n: z.number().int().min(0) }),
+  output: z.object({ path: z.string() }),
+});

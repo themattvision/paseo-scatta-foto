@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "npx -y esbuild@0.25 prova/riprende.ts --bundle --platform=node --alias:react-native=./prova/react-native.ts --outfile=node_modules/.cache/riprende.cjs --log-level=error && node node_modules/.cache/riprende.cjs"
+    "test": "npx -y esbuild@0.25 prova/riprende.ts prova/passaggio.ts --bundle --platform=node --alias:react-native=./prova/react-native.ts --outdir=node_modules/.cache/prova --out-extension:.js=.cjs --log-level=error && node node_modules/.cache/prova/riprende.cjs && node node_modules/.cache/prova/passaggio.cjs"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.21.1",

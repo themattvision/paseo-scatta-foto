@@ -1,8 +1,9 @@
-import { access, mkdir, open, rm } from "node:fs/promises";
+import { access, mkdir, open, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import { chiudi } from "./passaggio";
 import { type buttaRpc, type caricaRpc, eFoto, type inviaRpc, spacca, type TipoFile } from "../shared/scatto";
 
 // Forma minima di ciò che usiamo di paseo, per non importare @getpaseo/client.
@@ -16,12 +17,12 @@ type PaseoLike = {
 
 const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "scatti");
 
-const percorso = (id: string, tipo: TipoFile) =>
+export const percorso = (id: string, tipo: TipoFile) =>
   join(CARTELLA, `${eFoto(tipo) ? "foto" : "video"}-${id}.${tipo}`);
 
 // I file che stanno arrivando. Il telefono può sparire a lungo (si passa a un'altra app) e poi riprendere,
 // quindi il file a metà si toglie da solo solo dopo molte ore.
-const ABBANDONATO = 12 * 60 * 60_000;
+export const ABBANDONATO = 12 * 60 * 60_000;
 const inArrivo = new Map<string, { avuti: Set<number>; mancano: number; scade?: NodeJS.Timeout }>();
 
 async function togli(path: string) {
@@ -30,22 +31,31 @@ async function togli(path: string) {
   await rm(path, { force: true });
 }
 
+/** Crea il file vuoto e comincia ad aspettarne i pezzi. */
+export async function prepara(path: string, totale: number) {
+  inArrivo.set(path, { avuti: new Set(), mancano: totale, scade: setTimeout(() => void togli(path), ABBANDONATO) });
+  await mkdir(CARTELLA, { recursive: true });
+  await writeFile(path, "");
+}
+
+export const arrivato = (path: string, da: number) => inArrivo.get(path)?.avuti.has(da) ?? false;
+
 export async function carica(pezzo: RpcInput<typeof caricaRpc>) {
   const { id, tipo, da, totale, byte } = spacca(pezzo);
   const path = percorso(id, tipo);
-  let arrivo = inArrivo.get(path);
-  const nuovo = !arrivo && da === 0;
-  if (nuovo) {
-    await mkdir(CARTELLA, { recursive: true });
-    inArrivo.set(path, (arrivo = { avuti: new Set(), mancano: totale }));
-  }
+  if (da === 0 && !inArrivo.has(path)) await prepara(path, totale);
+  return scrivi(path, da, byte);
+}
+
+export async function scrivi(path: string, da: number, byte: Uint8Array) {
+  const arrivo = inArrivo.get(path);
   if (!arrivo) throw new Error("caricamento interrotto");
   // Un pezzo già scritto torna quando il collegamento cade prima della conferma.
   if (arrivo.avuti.has(da)) return { path };
   clearTimeout(arrivo.scade);
   arrivo.scade = setTimeout(() => void togli(path), ABBANDONATO);
   // Ogni pezzo va al suo posto, così possono arrivarne più d'uno insieme.
-  const file = await open(path, nuovo ? "w" : "r+");
+  const file = await open(path, "r+");
   try {
     await file.write(byte, 0, byte.length, da);
   } finally {
@@ -62,6 +72,7 @@ export async function carica(pezzo: RpcInput<typeof caricaRpc>) {
 }
 
 export async function butta({ id, tipo }: RpcInput<typeof buttaRpc>) {
+  chiudi(id);
   await togli(percorso(id, tipo));
   return {};
 }

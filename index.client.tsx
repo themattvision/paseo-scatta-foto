@@ -12,7 +12,7 @@ import * as corse from "./client/corse";
 import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
-import { buttaRpc, caricaRpc, inviaRpc } from "./shared/scatto";
+import { apriRpc, buttaRpc, caricaRpc, inviaRpc, ritiraRpc } from "./shared/scatto";
 
 const web = Platform.OS === "web";
 let composersDi: PluginClientContext["composers"];
@@ -21,6 +21,8 @@ let composersDi: PluginClientContext["composers"];
 function useAllega(agentId: string) {
   const carica = useRpc(caricaRpc);
   const butta = useRpc(buttaRpc);
+  const apri = useRpc(apriRpc);
+  const ritira = useRpc(ritiraRpc);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -31,6 +33,8 @@ function useAllega(agentId: string) {
   return {
     carica,
     butta,
+    apri,
+    ritira,
     allega: async (path: string) => {
       // Vale anche se nel frattempo si è passati a un'altra chat.
       const composer = composersDi({ agentId })[0];

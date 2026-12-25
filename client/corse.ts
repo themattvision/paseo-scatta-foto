@@ -1,4 +1,5 @@
 import { caricaFile, type Scelto } from "./carica";
+import { caricaCifrato, type Passaggio } from "./passaggio";
 
 // I caricamenti stanno qui e non nei pulsanti, perché Paseo toglie i pulsanti dallo schermo quando si
 // cambia chat. Il caricamento continua lo stesso e alla fine scrive il percorso nella sua chat.
@@ -25,10 +26,9 @@ export function fermaTutte() {
 
 export async function avvia(
   chiave: string,
-  p: {
+  p: Passaggio & {
     scegli: () => Promise<Scelto | null>;
     carica: Parameters<typeof caricaFile>[1];
-    butta: Parameters<typeof caricaFile>[2];
     allega: (path: string) => Promise<void>;
     errore: (e: unknown, scelto: boolean) => void;
   },
@@ -46,13 +46,9 @@ export async function avvia(
     scelto = await p.scegli();
     if (!mia()) return;
     if (!scelto) return ferma(chiave);
-    const { path } = await caricaFile(
-      scelto,
-      p.carica,
-      p.butta,
-      (percento, sospesa = false) => segna({ percento, sospesa, fatta: false }),
-      mia,
-    );
+    const avanza = (percento: number, sospesa = false) => segna({ percento, sospesa, fatta: false });
+    const { path } =
+      (await caricaCifrato(scelto, p, avanza, mia)) ?? (await caricaFile(scelto, p.carica, p.butta, avanza, mia));
     await p.allega(path);
     segna({ percento: 100, sospesa: false, fatta: true });
     setTimeout(() => mia() && ferma(chiave), 1500);
