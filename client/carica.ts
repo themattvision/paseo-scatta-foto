@@ -50,9 +50,11 @@ export class Avviso extends Error {
   }
 }
 
-/** Il collegamento è caduto (app in secondo piano, rete persa): si riprova. Ogni altro errore è definitivo. */
-const caduto = (e: any) =>
-  e?.name === "DaemonConnectionError" || /disconnected|not connected/i.test(String(e?.message));
+/**
+ * È definitivo solo un errore risposto dal computer. Tutto il resto è il collegamento caduto e si riprova, anche
+ * «Update the host to use plugin subscriptions», che Paseo dà per qualche istante mentre si ricollega.
+ */
+const definitivo = (e: any) => e?.name === "DaemonRpcError";
 
 /**
  * Carica un file sul computer. `avanza` riceve da 0 a 100 e se il caricamento è sospeso, `butta` toglie il
@@ -97,7 +99,7 @@ export async function caricaFile(
           mostra();
         },
         (e) => {
-          if (!caduto(e)) return void (errore ??= e);
+          if (definitivo(e)) return void (errore ??= e);
           daRifare.push({ da, quanti });
           sospeso = true;
           mostra();

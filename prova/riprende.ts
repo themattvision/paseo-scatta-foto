@@ -30,9 +30,9 @@ async function prove() {
     },
   };
   const file = { uri: "x", tipo: "mov" as const };
-  const persa = () => Object.assign(new Error("Connection lost"), { name: "DaemonConnectionError" });
+  const persa = () => new Error("Update the host to use plugin subscriptions and binary plugin RPC");
 
-  // Cade ogni 7 pezzi, una volta prima di arrivare e una volta dopo, quando manca solo la conferma.
+  // Cade ogni 3 pezzi, una volta prima di arrivare e una volta dopo, quando manca solo la conferma.
   let n = 0;
   let sospesi = 0;
   const { path } = await caricaFile(
@@ -43,9 +43,9 @@ async function prove() {
         await carica(pezzo);
         throw persa();
       }
-      if (giro % 14 === 0) throw persa();
+      if (giro % 6 === 0) throw persa();
       const r = await carica(pezzo);
-      if (giro % 7 === 0) throw persa();
+      if (giro % 3 === 0) throw persa();
       return r;
     },
     butta,
@@ -81,7 +81,7 @@ async function prove() {
 
   // Un errore vero del computer non si riprova all'infinito.
   await assert.rejects(
-    caricaFile(file, async () => Promise.reject(new Error("disco pieno")), butta, () => {}, () => true),
+    caricaFile(file, async () => Promise.reject(Object.assign(new Error("disco pieno"), { name: "DaemonRpcError" })), butta, () => {}, () => true),
     /disco pieno/,
   );
   console.log("ok,", n, "invii,", sospesi, "sospensioni");
