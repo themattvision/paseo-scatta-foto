@@ -95,8 +95,8 @@ export async function caricaFile(
       else {
         await subitoDopo();
         const costo = Date.now() - inizio;
-        if (costo > COSTO) pezzo = Math.max(PEZZO_MINIMO, pezzo / 2);
-        else if (costo < COSTO / 2) pezzo = Math.min(PEZZO_MASSIMO, pezzo * 2);
+        const giusto = Math.round(pezzo * Math.min(2, COSTO / Math.max(1, costo)));
+        pezzo = Math.min(PEZZO_MASSIMO, Math.max(PEZZO_MINIMO, giusto));
         await aspetta(costo / 2);
       }
       da += byte.length;
