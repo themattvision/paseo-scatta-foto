@@ -9,13 +9,16 @@ const g = globalThis as any;
 const MASSIMO = 200 * 1024 * 1024;
 const KB = 1024;
 // Paseo cifra ogni messaggio in JavaScript, sullo stesso filo che muove l'interfaccia del telefono: pezzi
-// da 768 KB la bloccavano per secondi. Il pezzo si adatta finché spedirlo costa circa un fotogramma.
-const FOTOGRAMMA = 16;
+// da 768 KB la bloccavano per secondi. Il pezzo si adatta finché spedirlo costa meno di questi
+// millisecondi, poi l'interfaccia ha almeno un fotogramma tutto suo.
+const COSTO = 20;
 const PEZZO_MINIMO = 16 * KB;
 const PEZZO_MASSIMO = 512 * KB;
 const IN_VOLO = 1024 * KB; // byte spediti e non ancora confermati, oltre si aspetta
 
 const aspetta = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+// Riparte appena finita la cifratura. Sul telefono setTimeout aspetta il fotogramma dopo e falserebbe la misura.
+const subitoDopo = () => new Promise<void>((ok) => (g.setImmediate ?? setTimeout)(ok));
 
 /** Legge il file un pezzo alla volta, senza portarlo intero nella memoria del telefono. */
 async function apri(uri: string) {
@@ -90,11 +93,11 @@ export async function caricaFile(
       inVolo += byte.length;
       if (da === 0) await conto; // crea il file, gli altri ci scrivono dentro
       else {
-        await aspetta(0);
+        await subitoDopo();
         const costo = Date.now() - inizio;
-        if (costo > FOTOGRAMMA) pezzo = Math.max(PEZZO_MINIMO, pezzo / 2);
-        else if (costo < FOTOGRAMMA / 2) pezzo = Math.min(PEZZO_MASSIMO, pezzo * 2);
-        await aspetta(costo); // metà del tempo resta all'interfaccia
+        if (costo > COSTO) pezzo = Math.max(PEZZO_MINIMO, pezzo / 2);
+        else if (costo < COSTO / 2) pezzo = Math.min(PEZZO_MASSIMO, pezzo * 2);
+        await aspetta(costo / 2);
       }
       da += byte.length;
       controlla();
