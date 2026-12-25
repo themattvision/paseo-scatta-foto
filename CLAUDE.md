@@ -5,11 +5,12 @@ Plugin Paseo. Aggiunge tre pulsanti di sola icona sopra il composer, fotocamera 
 ## Com'è fatto
 - `index.client.tsx` — le tre pillole (un solo `addComposerPillItem`, `label=""` per avere solo l'icona). Su web apre `web.ts`, nell'app del telefono `nativo.ts`. Usa `useComposers({agentId})` per l'Allega e due RPC.
 - `client/web.ts` — tutta la fotocamera, come overlay nel DOM. Gira SOLO su web (`Platform.OS === "web"`), tutto il DOM via `(globalThis as any)` perché il tsconfig non ha la lib DOM.
-- `client/nativo.ts` — fotocamera e libreria nell'app del telefono, e il caricamento a pezzi usato anche dall'upload nel browser.
+- `client/nativo.ts` — fotocamera e libreria nell'app del telefono, e l'alleggerimento delle foto.
+- `client/carica.ts` — l'UNICO caricamento a pezzi, usato da tutti i pulsanti e dal pannello del browser. Annullo ed errori tolgono il file a metà.
 - `client/testi.ts` — tutti i testi, inglese di default e italiano se l'app è in italiano. Mai testi fissi in `web.ts`.
 - `client/scatto-suono.ts` — lo scatto reflex reale della Banca Suoni (`oggetti-e-tastiera/scatto-reflex.m4a`) incorporato come data URL base64, così suona nel browser senza file esterni.
-- `shared/scatto.ts` — `caricaRpc` (un pezzo di file per volta, 768 KB, torna il percorso) e `inviaRpc` (manda all'agente un file già caricato). Foto e video fanno la stessa strada.
-- `server/scatto.ts` — scrive in `~/File Temporanei Agenti AI/scatta-foto/scatti/` come `foto-<id>.png|jpg` o `video-<id>.mp4|webm|mov`.
+- `shared/scatto.ts` — `caricaRpc` (un pezzo di file per volta in byte, non base64, con una piccola testata di `impacca` e `spacca`, torna il percorso) e `inviaRpc` (manda all'agente un file già caricato). Foto e video fanno la stessa strada.
+- `server/scatto.ts` — toglie da solo i file rimasti a metà da 5 minuti (app chiusa durante il caricamento), se il daemon non riparte prima. Scrive in `~/File Temporanei Agenti AI/scatta-foto/scatti/` come `foto-<id>.png|jpg` o `video-<id>.mp4|webm|mov`.
 
 ## Video (25 dic 2026)
 - `MediaRecorder`, mp4 con AAC dove si può (Chrome da solo mette Opus nell'mp4), altrimenti webm. Massimo due minuti, circa 60 MB.
@@ -20,17 +21,18 @@ Plugin Paseo. Aggiunge tre pulsanti di sola icona sopra il composer, fotocamera 
 - I plugin non possono importare moduli nativi, ma l'app Paseo contiene `expo-image-picker` e lo si raggiunge da `globalThis.expo.modules.ExponentImagePicker`. NON è un'API promessa da Paseo. SINTOMO se un aggiornamento dell'app lo toglie, la pillola sparisce dal telefono (`fotocameraNativa()` è falso), sul web continua a funzionare.
 - Prima si chiede il permesso, poi si apre la fotocamera, altrimenti iOS rifiuta. Annullare torna null e non è un errore.
 - Ogni pulsante chiede alla fotocamera di sistema un solo tipo. Mai chiederli insieme, Android aprirebbe SOLO la foto. Android ignora il limite dei due minuti, per questo c'è il tetto di 200 MB.
-- Il file si legge con `XMLHttpRequest` in blob, mai con `fetch` su `file://`, e si carica a pezzi con la stessa `caricaRpc` del web.
+- Il file si legge a pezzi dal disco con `globalThis.expo.modules.FileSystem` (`FileSystemFile(uri).open("r")`, `readBytes`), senza tenerlo tutto in memoria.
 - Provato in Expo Go 57 sul simulatore (apertura della fotocamera, annulla, foto e video arrivati identici, Rifai, server spento). Il simulatore non ha la lente, lo scatto vero e il video si vedono solo su un telefono. Android mai provato.
 - Banco di prova, un progetto Expo con la stessa SDK dell'app Paseo, alias metro di `@getpaseo/plugin/*` verso piccoli sostituti e `launchImageLibraryAsync` al posto della fotocamera.
 
 ## Decisioni di Matteo (24 dic 2026)
-- NIENTE anteprima per l'upload e per tutti i pulsanti nell'app del telefono (25 dic 2026). Il file si carica subito e il percorso finisce nel messaggio, poi lo manda lui. Il riscontro sta nel pulsante premuto, rotella e percentuale (il numero è `label`), poi una spunta. Il pannello con anteprima resta solo per fotocamera e video nel browser.
+- NIENTE anteprima per l'upload e per tutti i pulsanti nell'app del telefono (25 dic 2026). Il file si carica subito e il percorso finisce nel messaggio, poi lo manda lui. Il riscontro sta nel pulsante premuto, in due tempi (richiesta del 25 dic 2026, «far capire che c'è una parte di lavoro iniziale»), prima rotella e «Preparo» mentre il telefono prepara il file, poi un cerchio che si riempie con la percentuale, poi una spunta. Il pannello con anteprima resta solo per fotocamera e video nel browser.
 - ALLEGGERIRE SENZA RIMPICCIOLIRE (25 dic 2026, «ottimizzare, non ridurre la dimensione»). Foto in JPEG a grandezza piena prima del caricamento, sul telefono con `ExpoImageManipulator` (circa un terzo del peso le JPG, le HEIC da 2,8 a 2,0 MB), nel browser con un canvas a 0,8. Le GIF restano come sono. I video tengono risoluzione e peso, perché iOS a pari risoluzione non li alleggerisce (misure nel commento di `client/nativo.ts`) e browser e Android non li comprimono.
 - ANNULLARE UN CARICAMENTO (25 dic 2026). Tocco mentre carica = X, tocco sulla X = spunta rossa di conferma, terzo tocco = annullato. Dopo 3 secondi senza tocchi torna la percentuale. Per questo `onPress` NON ritorna la promise, altrimenti `ComposerPill` si spegne; la rotella la disegna `Rotella`. Il file a metà viene tolto dal computer con `buttaRpc`.
+- TRAPPOLA, APP BLOCCATA MENTRE CARICA (25 dic 2026). SINTOMO durante il caricamento tutta l'app del telefono rallenta e il tocco per annullare arriva dopo secondi o non arriva. CAUSA il collegamento a distanza di Paseo cifra ogni messaggio in JavaScript sullo stesso filo che disegna l'interfaccia, e un pezzo da 768 KB in base64 la fermava ogni volta. RIMEDIO in `client/carica.ts`, pezzi piccoli in byte, dosati sul costo misurato (circa 20 ms l'uno) e una pausa dopo ciascuno. Sul simulatore con la stessa cifratura il blocco peggiore scende da 542 a circa 65 ms, 28 MB passano da 22 a 28 secondi. Per misurare il costo serve `setImmediate`, `setTimeout(0)` su React Native aspetta il fotogramma e falsa la misura. Non ingrandire i pezzi per guadagnare velocità.
 - TRAPPOLA iOS: `videoExportPreset: 0` fa chiedere l'accesso a tutta la libreria foto. `quality` sotto 1 non tocca le HEIC.
 - TRAPPOLA del banco Expo Go: dopo aver cambiato un file riavvia Metro con `-c`, altrimenti con `CI=1` l'app può usare il codice vecchio.
-- Tre pulsanti di SOLA ICONA, senza testo, fotocamera, videocamera e upload (25 dic 2026). L'upload apre la libreria del telefono o la scelta file del browser, un file per volta, massimo 200 MB,. I formati ammessi sono l'elenco chiuso di `shared/scatto.ts`. Il nome resta solo per il mouse e gli screen reader. Nel browser il selettore Foto e Video nel pannello resta.
+- Tre pulsanti di SOLA ICONA, senza testo, fotocamera, videocamera e upload (25 dic 2026). L'upload apre la libreria del telefono o la scelta file del browser, un file per volta, massimo 200 MB. I formati ammessi sono l'elenco chiuso di `shared/scatto.ts`. Il nome resta solo per il mouse e gli screen reader. Nel browser il selettore Foto e Video nel pannello resta.
 - Selettore Foto e Video in testata, scatto rosso per il video (25 dic 2026).
 - Pannello raccolto al centro, NON a tutto schermo.
 - Conto alla rovescia 3-2-1 SPENTO di default, si accende col tasto timer in alto.
