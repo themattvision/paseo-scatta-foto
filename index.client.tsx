@@ -6,18 +6,34 @@ import {
   useTranslation,
 } from "@getpaseo/plugin/client";
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform } from "react-native";
+import { Anteprima, type Azioni, fotocameraNativa, scattaNativo } from "./client/nativo";
 import { testi } from "./client/testi";
 import { apriFotocamera } from "./client/web";
 import { caricaRpc, inviaRpc } from "./shared/scatto";
 
-function FotoPill({ agentId }: PluginComposerPillItemProps) {
+function FotoPill({ agentId, openPopover }: PluginComposerPillItemProps) {
   const carica = useRpc(caricaRpc);
   const invia = useRpc(inviaRpc);
-  const composers = useComposers({ agentId });
+  // Il foglio del telefono resta aperto a lungo: legge sempre il composer di adesso.
+  const adesso = useComposers({ agentId });
+  const composers = useRef(adesso);
+  composers.current = adesso;
   const { t, locale } = useTranslation(testi);
   const [errore, setErrore] = useState(false);
+  const azioni: Azioni = {
+    carica: async (pezzo) => (await carica(pezzo)).path,
+    invia: async (file) => {
+      await invia({ ...file, agentId, lingua: locale.startsWith("it") ? "it" : "en" });
+    },
+    allega: async (path) => {
+      const composer = composers.current[0];
+      if (!composer) throw new Error("composer non trovato");
+      composer.insertText(path + " ");
+      await composer.focus().catch(() => {});
+    },
+  };
   return (
     <ComposerPill
       icon="Camera"
@@ -25,20 +41,14 @@ function FotoPill({ agentId }: PluginComposerPillItemProps) {
       title={t("titolo")}
       onPress={async () => {
         try {
-          await apriFotocamera({
-            t,
-            carica: async (pezzo) => (await carica(pezzo)).path,
-            invia: async (file) => {
-              await invia({ ...file, agentId, lingua: locale.startsWith("it") ? "it" : "en" });
-            },
-            allega: async (path) => {
-              const composer = composers[0];
-              if (!composer) throw new Error("composer non trovato");
-              composer.insertText(path + " ");
-              await composer.focus().catch(() => {});
-            },
-          });
-        } catch {
+          if (Platform.OS === "web") return await apriFotocamera({ t, ...azioni });
+          const scatto = await scattaNativo(t);
+          if (!scatto) return;
+          openPopover(({ theme, close }) => (
+            <Anteprima theme={theme} close={close} iniziale={scatto} azioni={azioni} />
+          ));
+        } catch (e) {
+          console.error("[scatta-foto]", e);
           setErrore(true);
           setTimeout(() => setErrore(false), 2000);
         }
@@ -48,8 +58,8 @@ function FotoPill({ agentId }: PluginComposerPillItemProps) {
 }
 
 export default function contribute(client: PluginClientContext) {
-  // La fotocamera vive nel browser: nell'app del telefono la pillola non farebbe niente.
-  if (Platform.OS !== "web") return () => {};
+  // Un'app del telefono senza il modulo fotocamera: meglio nessuna pillola che una che non fa niente.
+  if (Platform.OS !== "web" && !fotocameraNativa()) return () => {};
   return client.addComposerPillItem({
     id: "scatta-foto",
     title: testi.message("pillola"),

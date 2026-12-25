@@ -8,4 +8,6 @@ Photos are PNG files. Videos are MP4 where the browser supports it and WebM othe
 
 Files are written on the daemon host, in `File Temporanei Agenti AI/scatta-foto/scatti` inside the home directory of the user who runs the daemon, and stay there until you delete them. The plugin uploads nothing to any third party.
 
-It needs Paseo 0.21.1 or later and no account or token. It works in Paseo on the web, on a computer or in a phone browser. The Paseo desktop app does not grant camera access, so the panel tells you to open Paseo in the browser. The native mobile apps do not show the button. The interface is in English and Italian.
+It needs Paseo 0.21.1 or later and no account or token. It works in Paseo on the web, on a computer or in a phone browser, and in the Paseo mobile apps. The Paseo desktop app does not grant camera access, so the panel tells you to open Paseo in the browser. The interface is in English and Italian.
+
+In the mobile apps the button opens the phone's own camera. On iPhone you switch between photo and video there. On Android you choose photo or video first. A preview then lets you retake, attach or send. Photos are JPEG files and videos are 720p MP4 on iPhone. A file over 200 MB is refused. The plugin uses the camera module that ships inside the Paseo app, and the button stays hidden in an app build without it.

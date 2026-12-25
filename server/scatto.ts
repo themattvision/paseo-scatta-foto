@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import type { caricaRpc, inviaRpc, TipoFile } from "../shared/scatto";
+import { type caricaRpc, eFoto, type inviaRpc, type TipoFile } from "../shared/scatto";
 
 // Forma minima di ciò che usiamo di paseo, per non importare @getpaseo/client.
 type PaseoLike = {
@@ -17,7 +17,7 @@ type PaseoLike = {
 const CARTELLA = join(homedir(), "File Temporanei Agenti AI", "scatta-foto", "scatti");
 
 const percorso = (id: string, tipo: TipoFile) =>
-  join(CARTELLA, `${tipo === "png" ? "foto" : "video"}-${id}.${tipo}`);
+  join(CARTELLA, `${eFoto(tipo) ? "foto" : "video"}-${id}.${tipo}`);
 
 export async function carica({ id, tipo, primo, base64 }: RpcInput<typeof caricaRpc>) {
   const path = percorso(id, tipo);
@@ -50,7 +50,7 @@ export async function invia(
 ) {
   const path = percorso(id, tipo);
   await access(path);
-  const testo = messaggio[lingua][tipo === "png" ? "foto" : "video"](path);
+  const testo = messaggio[lingua][eFoto(tipo) ? "foto" : "video"](path);
   await (ctx.paseo as unknown as PaseoLike).agents
     .ref(agentId)
     .send(testo, { activeTurnBehavior: "queue" });

@@ -30,6 +30,10 @@ const en = {
   erroreAssente: "No camera found. Connect one, then open this again.",
   erroreCamera: "The camera did not start. Close other apps that may be using it, then open this again.",
   erroreRegistra: "The recording did not work. Try again.",
+  permessoNativo: "Paseo cannot use the camera. Allow it in the phone settings, then try again.",
+  impostazioni: "Open settings",
+  erroreNativo: "The camera did not open. Try again.",
+  troppoGrande: "This video is too long to send. Record a shorter one.",
 };
 
 const it: Record<keyof typeof en, string> = {
@@ -62,6 +66,10 @@ const it: Record<keyof typeof en, string> = {
   erroreAssente: "Nessuna fotocamera trovata. Collegane una, poi riapri.",
   erroreCamera: "La fotocamera non è partita. Chiudi le altre app che la usano, poi riapri.",
   erroreRegistra: "La registrazione non è riuscita. Riprova.",
+  permessoNativo: "Paseo non può usare la fotocamera. Consentila nelle impostazioni del telefono, poi riprova.",
+  impostazioni: "Apri le impostazioni",
+  erroreNativo: "La fotocamera non si è aperta. Riprova.",
+  troppoGrande: "Questo video è troppo lungo da mandare. Registrane uno più corto.",
 };
 
 export type Chiave = keyof typeof en;

@@ -1,19 +1,28 @@
 # paseo-scatta-foto
 
-Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al composer. Al clic apre una fotocamera nel browser, scatti una foto o registri un video e lo mandi all'agente o lo alleghi al messaggio.
+Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al composer. Al clic apre una fotocamera (nel browser quella del plugin, nell'app del telefono quella di sistema), scatti una foto o registri un video e lo mandi all'agente o lo alleghi al messaggio.
 
 ## Com'è fatto
-- `index.client.tsx` — la pillola (`addComposerPillItem`), registrata solo su web. Usa `useComposers({agentId})` per l'Allega e due RPC.
+- `index.client.tsx` — la pillola (`addComposerPillItem`). Su web apre `web.ts`, nell'app del telefono `nativo.tsx`. Usa `useComposers({agentId})` per l'Allega e due RPC.
 - `client/web.ts` — tutta la fotocamera, come overlay nel DOM. Gira SOLO su web (`Platform.OS === "web"`), tutto il DOM via `(globalThis as any)` perché il tsconfig non ha la lib DOM.
+- `client/nativo.tsx` — la fotocamera nell'app del telefono e il foglio con Rifai, Allega e Invia.
 - `client/testi.ts` — tutti i testi, inglese di default e italiano se l'app è in italiano. Mai testi fissi in `web.ts`.
 - `client/scatto-suono.ts` — lo scatto reflex reale della Banca Suoni (`oggetti-e-tastiera/scatto-reflex.m4a`) incorporato come data URL base64, così suona nel browser senza file esterni.
 - `shared/scatto.ts` — `caricaRpc` (un pezzo di file per volta, 768 KB, torna il percorso) e `inviaRpc` (manda all'agente un file già caricato). Foto e video fanno la stessa strada.
-- `server/scatto.ts` — scrive in `~/File Temporanei Agenti AI/scatta-foto/scatti/` come `foto-<id>.png` o `video-<id>.mp4|webm`.
+- `server/scatto.ts` — scrive in `~/File Temporanei Agenti AI/scatta-foto/scatti/` come `foto-<id>.png|jpg` o `video-<id>.mp4|webm|mov`.
 
 ## Video (25 dic 2026)
 - `MediaRecorder`, mp4 con AAC dove si può (Chrome da solo mette Opus nell'mp4), altrimenti webm. Massimo due minuti, circa 60 MB.
 - Il microfono si chiede solo in modalità Video. Se manca, il video parte senza audio e il pannello lo dice.
 - Solo l'anteprima dal vivo è specchiata. Foto e video si salvano dritti, così l'agente legge le scritte (decisione di Matteo, 25 dic 2026).
+
+## App del telefono (25 dic 2026, richiesta di Matteo)
+- I plugin non possono importare moduli nativi, ma l'app Paseo contiene `expo-image-picker` e lo si raggiunge da `globalThis.expo.modules.ExponentImagePicker`. NON è un'API promessa da Paseo. SINTOMO se un aggiornamento dell'app lo toglie, la pillola sparisce dal telefono (`fotocameraNativa()` è falso), sul web continua a funzionare.
+- Prima si chiede il permesso, poi si apre la fotocamera, altrimenti iOS rifiuta. Annullare torna null e non è un errore.
+- iOS ha il selettore Foto e Video dentro la fotocamera di sistema. Android con tutti e due i tipi apre SOLO la foto, quindi lì si sceglie prima con un `Alert`. Android ignora il limite dei due minuti, per questo c'è il tetto di 200 MB.
+- Il file si legge con `XMLHttpRequest` in blob, mai con `fetch` su `file://`, e si carica a pezzi con la stessa `caricaRpc` del web.
+- Provato in Expo Go 57 sul simulatore (apertura della fotocamera, annulla, foto e video arrivati identici, Rifai, server spento). Il simulatore non ha la lente, lo scatto vero e il passaggio a Video si vedono solo su un telefono. Android mai provato.
+- Banco di prova, un progetto Expo con la stessa SDK dell'app Paseo, alias metro di `@getpaseo/plugin/*` verso piccoli sostituti e `launchImageLibraryAsync` al posto della fotocamera.
 
 ## Decisioni di Matteo (24 dic 2026)
 - Selettore Foto e Video in testata, scatto rosso per il video (25 dic 2026).
@@ -24,7 +33,7 @@ Plugin Paseo. Aggiunge la pillola "Camera" ("Fotocamera" in italiano) accanto al
 - Pulsanti con icone, Invia verde sfumato. Scatto tondo bianco in stile fotocamera.
 
 ## Trappola principale
-Matteo usa PASEO WEB da un suo computer, non l'app desktop del Mac mini (il daemon). Quindi la fotocamera DEVE vivere nel client (getUserMedia nel browser di Matteo). Un primo tentativo lato server con `open <url>` apriva il browser sul Mac mini, non da lui. Niente logica fotocamera sul server.
+Matteo usa PASEO WEB da un suo computer, non l'app desktop del Mac mini (il daemon). Quindi la fotocamera DEVE vivere nel client (getUserMedia nel browser, fotocamera di sistema nell'app del telefono). Un primo tentativo lato server con `open <url>` apriva il browser sul Mac mini, non da lui. Niente logica fotocamera sul server.
 
 ## Trappola, l'app desktop blocca la fotocamera
 SINTOMO nell'app desktop di Paseo la fotocamera non parte (`NotAllowedError`), mentre nel browser funziona. L'app concede solo il microfono (`packages/desktop/src/features/session-permissions.ts` nel repo getpaseo/paseo). Non si aggira da un plugin, quindi il pannello dice di aprire Paseo nel browser.
