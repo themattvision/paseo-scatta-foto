@@ -17,10 +17,11 @@ export type Pezzo = { id: string; tipo: TipoFile; primo: boolean; base64: string
 const PEZZO = 768 * 1024; // multiplo di 3, come in web.ts
 const MASSIMO = 200 * 1024 * 1024; // il file passa intero dalla memoria del telefono
 
-// I video passano come sono (preset 0): a pari risoluzione iOS non li fa più leggeri, misurato 28,2 MB
-// prima e 28,2 dopo in H.264, 35,6 in HEVC, e ricodificarli farebbe solo aspettare.
-// Le foto le alleggerisce `alleggerisci`: con quality il selettore lascia intatte le HEIC.
-const QUALITA = { quality: 1, videoExportPreset: 0 };
+// Alleggerire senza rimpicciolire (scelta di Matteo). Il preset 3 dà un MP4 alla risoluzione originale, con
+// peso quasi uguale: a pari risoluzione iOS non sa fare di meglio (28,2 MB prima e dopo, 35,6 in HEVC).
+// TRAPPOLA: il preset 0, che copia il file com'è, fa chiedere a iOS l'accesso a tutta la libreria.
+// Le foto le alleggerisce `alleggerisci`: con quality sotto 1 il selettore lascia intatte le HEIC.
+const QUALITA = { quality: 1, videoExportPreset: 3 };
 
 /** Fa della foto un JPEG a grandezza piena, circa a metà peso. Se il modulo manca o fallisce torna null. */
 async function alleggerisci(uri: string): Promise<Scelto | null> {
