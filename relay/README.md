@@ -1,10 +1,10 @@
 # Upload relay (optional)
 
-The Paseo plugin [Instant Photo & Video Uploader](https://github.com/themattvision/paseo-scatta-foto) works without this. Install the relay only if you want uploads from your phone to continue while you use another app.
+The Paseo plugin [Fast Uploader](https://github.com/themattvision/paseo-scatta-foto) works without this. Install the relay only if you want uploads from your phone to continue while you use another app.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/themattvision/paseo-scatta-foto/tree/main/relay)
 
-1. In Paseo open Settings, Plugins, then the settings of Instant Photo & Video Uploader, and copy your key.
+1. In Paseo open Settings, Plugins, then the settings of Fast Uploader, and copy your key.
 2. Press the button above, sign in to Cloudflare, connect GitHub, paste the key as `RELAY_SECRET` and leave Cloudflare Access off. The free plan is enough.
 3. Copy the address Cloudflare shows, it ends in `workers.dev`, and paste it in the plugin settings.
 

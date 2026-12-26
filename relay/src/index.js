@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
-// Relay for the Paseo plugin "Instant Photo & Video Uploader". The phone leaves encrypted pieces here, even with its
+// Relay for the Paseo plugin "Fast Uploader". The phone leaves encrypted pieces here, even with its
 // app in the background, and the computer that runs Paseo fetches and deletes them right away. The relay never gets
 // the decryption key. The computer signs path, size and expiry of each piece, so the phone never sees the secret.
 //   PUT    /api/passage/<expires>/<id>/<piece>/<size>?sig=<HMAC-SHA256>   phone, 201

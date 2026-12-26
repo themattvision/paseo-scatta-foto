@@ -1,6 +1,6 @@
 {
   "id": "paseo-scatta-foto",
-  "name": "Instant Photo & Video Uploader",
+  "name": "Fast Uploader",
   "description": "Take photos, record videos or upload several at once from the Paseo composer, on the web and on your phone, and hand them to your agent.",
   "media": [
     "https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@3535d36f14e96353c8c5d17ee8a0f5f86859a772/assets/trailer-en.mp4",
@@ -11,7 +11,7 @@
   ],
   "translations": {
     "it": {
-      "name": "Foto e video istantanei",
+      "name": "Fast Uploader",
       "description": "Scatta foto, registra video o carica più file insieme dal composer di Paseo, dal browser e dal telefono, e passali al tuo agente.",
       "media": [
         "https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@3535d36f14e96353c8c5d17ee8a0f5f86859a772/assets/trailer-en.mp4",
