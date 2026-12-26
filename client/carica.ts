@@ -2,8 +2,10 @@ import { Platform } from "react-native";
 import { type Butta, impacca, MASSIMO, type TipoFile } from "../shared/scatto";
 import type { Chiave } from "./testi";
 
-/** Un file scelto o appena scattato, non ancora caricato. */
+/** Un file pronto da caricare. */
 export type Scelto = { uri: string; tipo: TipoFile };
+/** Un file scelto o appena scattato. Si prepara solo quando tocca a lui, così venti foto non pesano tutte insieme. */
+export type DaCaricare = { peso: number; prepara: () => Promise<Scelto> };
 
 const g = globalThis as any;
 const KB = 1024;

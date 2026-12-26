@@ -1,6 +1,6 @@
 import { Alert, Linking } from "react-native";
 import { eFoto, tipoDaNome } from "../shared/scatto";
-import type { Scelto } from "./carica";
+import { Avviso, type DaCaricare, type Scelto } from "./carica";
 import type { Chiave } from "./testi";
 
 // Fotocamera e libreria nell'app del telefono. I plugin non possono importare moduli nativi, ma
@@ -35,25 +35,27 @@ async function alleggerisci(uri: string): Promise<Scelto | null> {
   }
 }
 
-async function leggi(esito: any): Promise<Scelto | null> {
-  const asset = esito.canceled ? null : esito.assets?.[0];
-  if (!asset) return null;
-  const tipo = tipoDaNome(String(asset.uri));
-  if (!tipo || eFoto(tipo) === (asset.type === "video")) throw new Error("formato " + asset.uri);
-  // Le GIF restano come sono, altrimenti perdono l'animazione.
-  const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(asset.uri) : null;
-  return leggera ?? { uri: asset.uri, tipo };
-}
+const leggi = (esito: any): DaCaricare[] =>
+  (esito.canceled ? [] : (esito.assets ?? [])).map((asset: any) => ({
+    peso: asset.fileSize || 1_000_000,
+    async prepara() {
+      const tipo = tipoDaNome(String(asset.uri));
+      if (!tipo || eFoto(tipo) === (asset.type === "video")) throw new Avviso("erroreFile");
+      // Le GIF restano come sono, altrimenti perdono l'animazione.
+      const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(asset.uri) : null;
+      return leggera ?? { uri: asset.uri, tipo };
+    },
+  }));
 
-/** Apre la fotocamera di sistema. Torna null se la persona annulla o nega il permesso. */
-export async function scattaNativo(t: (c: Chiave) => string, modo: Modo): Promise<Scelto | null> {
+/** Apre la fotocamera di sistema. Torna un elenco vuoto se la persona annulla o nega il permesso. */
+export async function scattaNativo(t: (c: Chiave) => string, modo: Modo): Promise<DaCaricare[]> {
   const permesso = await picker().requestCameraPermissionsAsync();
   if (!permesso.granted) {
     Alert.alert(t("pillola"), t("permessoNativo"), [
       { text: t("chiudi"), style: "cancel" },
       { text: t("impostazioni"), onPress: () => void Linking.openSettings() },
     ]);
-    return null;
+    return [];
   }
   return leggi(
     await picker().launchCameraAsync({
@@ -65,5 +67,13 @@ export async function scattaNativo(t: (c: Chiave) => string, modo: Modo): Promis
 }
 
 /** Apre la libreria del telefono. Il selettore di sistema non chiede nessun permesso. */
-export const scegliNativo = async (): Promise<Scelto | null> =>
-  leggi(await picker().launchImageLibraryAsync({ mediaTypes: ["images", "videos"], ...QUALITA }));
+export const scegliNativo = async (): Promise<DaCaricare[]> =>
+  leggi(
+    await picker().launchImageLibraryAsync({
+      mediaTypes: ["images", "videos"],
+      allowsMultipleSelection: true,
+      orderedSelection: true, // arrivano nell'ordine in cui si toccano
+      selectionLimit: 20,
+      ...QUALITA,
+    }),
+  );

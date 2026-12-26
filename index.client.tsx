@@ -7,7 +7,7 @@ import {
 import { ComposerPill, useToast } from "@getpaseo/plugin/client/ui";
 import { type ComponentProps, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
-import { Avviso, type Scelto } from "./client/carica";
+import { Avviso } from "./client/carica";
 import * as corse from "./client/corse";
 import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
 import { type Chiave, testi } from "./client/testi";
@@ -17,7 +17,7 @@ import { apriRpc, buttaRpc, caricaRpc, inviaRpc, ritiraRpc } from "./shared/scat
 const web = Platform.OS === "web";
 let composersDi: PluginClientContext["composers"];
 
-/** Carica un file sul computer e ne scrive il percorso nel messaggio, come un drag and drop. */
+/** Carica i file sul computer e ne scrive i percorsi nel messaggio, come un drag and drop. */
 function useAllega(agentId: string) {
   const carica = useRpc(caricaRpc);
   const butta = useRpc(buttaRpc);
@@ -35,11 +35,12 @@ function useAllega(agentId: string) {
     butta,
     apri,
     ritira,
-    allega: async (path: string) => {
+    allega: async (...paths: string[]) => {
       // Vale anche se nel frattempo si è passati a un'altra chat.
       const composer = composersDi({ agentId })[0];
       if (!composer) throw new Error("composer non trovato");
-      composer.insertText(path + " ");
+      // Uno per riga, perché nei percorsi ci sono degli spazi.
+      composer.insertText(paths.length > 1 ? paths.join("\n") + "\n" : paths[0] + " ");
       if (vivo.current) await composer.focus().catch(() => {});
     },
   };
@@ -67,8 +68,8 @@ const anello = (percento: number) => {
 const RIPENSA = 3000; // quanto restano la X e la conferma prima di tornare al caricamento
 
 /**
- * Pulsante di sola icona. Prima prepara il file (rotella e «Preparo»), poi carica (cerchio che si
- * riempie e percentuale), poi mostra una spunta. Se il collegamento cade torna la rotella finché non riprende.
+ * Pulsante di sola icona. Prima prepara i file (rotella e «Preparo»), poi carica (cerchio che si
+ * riempie, percentuale e, se sono più d'uno, quanti sono arrivati), poi mostra una spunta. Se il collegamento cade torna la rotella finché non riprende.
  * Toccato mentre carica mostra la X, poi la spunta rossa di conferma, e al terzo tocco annulla.
  */
 function Pulsante(p: {
@@ -76,7 +77,7 @@ function Pulsante(p: {
   icona: string;
   titolo: Chiave;
   errore: Chiave;
-  scegli: () => Promise<Scelto | null>;
+  scegli: Parameters<typeof corse.avvia>[1]["scegli"];
 }) {
   const azioni = useAllega(p.agentId);
   const { t } = useTranslation(testi);
@@ -91,9 +92,13 @@ function Pulsante(p: {
     return () => clearTimeout(fine);
   }, [chiede]);
 
-  const errore = (e: unknown, scelto: boolean) => {
+  const errore = (e: unknown, tutti: number, persi: number) => {
     console.error("[scatta-foto]", e);
-    toast.error(t(e instanceof Avviso ? e.chiave : scelto ? "erroreInvio" : p.errore));
+    toast.error(
+      persi < tutti
+        ? t("erroreAlcuni", { persi: String(persi), tutti: String(tutti) })
+        : t(e instanceof Avviso ? e.chiave : tutti ? "erroreInvio" : p.errore),
+    );
   };
 
   const premi = () => {
@@ -112,6 +117,7 @@ function Pulsante(p: {
   };
 
   const percento = corsa?.percento ?? null;
+  const conto = corsa && corsa.tutti > 1 ? `${corsa.arrivati}/${corsa.tutti} ` : "";
   const [icona, titolo]: [ComponentProps<typeof ComposerPill>["icon"], Chiave] = !corsa
     ? [p.icona, p.titolo]
     : corsa.fatta
@@ -125,7 +131,7 @@ function Pulsante(p: {
   return (
     <ComposerPill
       icon={icona}
-      label={!corsa || corsa.fatta ? "" : percento === null ? t("preparo") : percento + "%"}
+      label={!corsa || corsa.fatta ? "" : percento === null ? t("preparo") : conto + percento + "%"}
       title={t(titolo)}
       // Senza tornare la promise, altrimenti Paseo spegne il pulsante e non si può più annullare.
       onPress={premi}

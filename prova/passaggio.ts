@@ -5,6 +5,8 @@ import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Avviso } from "../client/carica";
+import * as corse from "../client/corse";
 import { caricaCifrato } from "../client/passaggio";
 
 const casa = (process.env.HOME = mkdtempSync(join(tmpdir(), "scatta-")));
@@ -137,6 +139,50 @@ async function prove() {
   assert.equal(scambio.size, 0, "resti su Scambio");
   assert.deepEqual([...telefono.keys()], ["v.mov"], "resti sul telefono");
   assert.equal(readdirSync(cartella).length, 1, "resti sul computer");
+
+  // Più file insieme: il secondo parte mentre il primo è ancora in viaggio, uno sbagliato non ferma gli altri e i
+  // percorsi escono nell'ordine scelto.
+  rallenta = 300;
+  const gruppo = [5, 3, 0, 1].map((mega) => (mega ? randomBytes(mega * 1024 * 1024 + 1) : null));
+  let insieme = 0;
+  const messi: string[][] = [];
+  const persi: number[][] = [];
+  const conti: number[] = [];
+  const corsa = () => ({
+    ...p,
+    carica: () => Promise.reject(new Error("non deve passare di qui")),
+    scegli: async () =>
+      gruppo.map((g, n) => ({
+        peso: g?.length ?? 1000,
+        async prepara() {
+          if (!g) throw new Avviso("erroreFile");
+          telefono.set(`g${n}.jpg`, g);
+          insieme = Math.max(insieme, [...telefono.keys()].filter((k) => /^g\d.jpg\../.test(k)).length);
+          return { uri: `g${n}.jpg`, tipo: "jpg" as const };
+        },
+      })),
+    allega: async (...paths: string[]) => void messi.push(paths),
+    errore: (_e: unknown, tutti: number, quanti: number) => void persi.push([quanti, tutti]),
+  });
+  const smetti = corse.ascolta(() => conti.push(corse.leggi("a")?.percento ?? -1));
+  await corse.avvia("a", corsa());
+  smetti();
+  assert.ok(insieme > 0, "i file sono partiti uno per volta");
+  assert.deepEqual(persi, [[1, 4]]);
+  assert.deepEqual(messi[0].map((m) => readFileSync(m).length), [gruppo[0], gruppo[1], gruppo[3]].map((g) => g!.length));
+  assert.ok(messi[0].every((m, i) => readFileSync(m).equals([gruppo[0], gruppo[1], gruppo[3]][i]!)), "ordine sbagliato");
+  assert.ok(conti.some((c) => c > 0 && c < 100));
+
+  // Annullati quando i primi sono già arrivati: non resta niente, nemmeno di quelli.
+  const prima = readdirSync(cartella).length;
+  const andata = corse.avvia("a", corsa());
+  while ((corse.leggi("a")?.arrivati ?? 0) < 1) await pausa(5);
+  corse.ferma("a");
+  await andata;
+  await pausa(300);
+  assert.equal(messi.length, 1);
+  assert.equal(scambio.size, 0, "resti su Scambio");
+  assert.equal(readdirSync(cartella).length, prima, "resti sul computer");
   console.log("ok, passaggio cifrato,", depositi, "depositi,", giri, "ritiri");
   process.exit(0);
 }

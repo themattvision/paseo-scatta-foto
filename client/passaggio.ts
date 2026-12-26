@@ -16,13 +16,17 @@ const TENTATIVI = 4;
 // Il deposito è quasi tutto il lavoro, il resto è il computer che ritira.
 const DEPOSITO = 0.9;
 
-/** Torna null se da qui non si può passare o qualcosa va storto, e si carica con `caricaFile`. */
+/**
+ * Torna null se da qui non si può passare o qualcosa va storto, e si carica con `caricaFile`. `consegnato` avvisa
+ * quando iOS ha in mano tutti i pezzi: da lì può partire il file dopo, e va avanti anche lui ad app chiusa.
+ */
 export async function caricaCifrato(
   { uri, tipo }: Scelto,
   p: Passaggio,
   avanza: (percento: number) => void,
   vivo: () => boolean,
-): Promise<{ path: string } | null> {
+  consegnato: () => void = () => {},
+): Promise<{ id: string; path: string } | null> {
   const { FileSystem: fs, ExpoCryptoAES: aes } = g.expo?.modules ?? {};
   if (Platform.OS === "web" || !fs?.FileSystemUploadTask || !aes?.encryptAsync) return null;
   const id = nuovoId();
@@ -120,9 +124,10 @@ export async function caricaCifrato(
       partiti.push(partito);
       mostra();
     }
+    consegnato();
     const [path] = await Promise.all(partiti);
     finito = true;
-    return { path };
+    return { id, path };
   } catch (e) {
     finito = true;
     void p.butta({ id, tipo }).catch(() => {});

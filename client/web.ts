@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { eFoto, type TipoFile, tipoDaNome } from "../shared/scatto";
-import { caricaFile, type Scelto } from "./carica";
+import { Avviso, caricaFile, type DaCaricare } from "./carica";
 import { scattoSuono } from "./scatto-suono";
 import type { Chiave } from "./testi";
 
@@ -41,24 +41,29 @@ async function alleggerisci(file: any): Promise<any> {
 }
 
 /**
- * Fa scegliere una foto o un video dal computer. Va chiamata subito al clic, prima di ogni await.
+ * Fa scegliere foto e video dal computer. Va chiamata subito al clic, prima di ogni await.
  * I browser prima del 2023 non avvisano se si annulla: il pulsante resta in attesa e si ferma toccandolo.
  */
-export function scegliDaWeb(): Promise<Scelto | null> {
+export function scegliDaWeb(): Promise<DaCaricare[]> {
   const g = globalThis as any;
   const input = g.document.createElement("input");
   input.type = "file";
   input.accept = "image/*,video/*";
-  return new Promise((ok, no) => {
-    input.oncancel = () => ok(null);
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return ok(null);
-      const tipo = tipoDaNome(file.name);
-      if (!tipo) return no(new Error("formato " + file.name));
-      const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(file) : null;
-      ok({ uri: g.URL.createObjectURL(leggera ?? file), tipo: leggera ? "jpg" : tipo });
-    };
+  input.multiple = true;
+  return new Promise((ok) => {
+    input.oncancel = () => ok([]);
+    input.onchange = () =>
+      ok(
+        Array.from(input.files ?? [], (file: any) => ({
+          peso: file.size,
+          async prepara() {
+            const tipo = tipoDaNome(file.name);
+            if (!tipo) throw new Avviso("erroreFile");
+            const leggera = eFoto(tipo) && tipo !== "gif" ? await alleggerisci(file) : null;
+            return { uri: g.URL.createObjectURL(leggera ?? file), tipo: leggera ? "jpg" : tipo };
+          },
+        })),
+      );
     input.click();
   });
 }
