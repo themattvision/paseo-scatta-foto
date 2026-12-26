@@ -1,13 +1,25 @@
 {
   "id": "paseo-scatta-foto",
   "name": "Instant Photo & Video Uploader",
-  "description": "Take a photo or record a video with your camera from the Paseo composer, then send it to the agent or attach it to your message.",
-  "media": ["https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@ae0b7f3e57935b9f275d5ffafc16a4254a7b8095/assets/trailer-en.mp4", "assets/photo-en.jpg", "assets/video-en.jpg"],
+  "description": "Take photos, record videos or upload several at once from the Paseo composer, on the web and on your phone, and hand them to your agent.",
+  "media": [
+    "https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@3535d36f14e96353c8c5d17ee8a0f5f86859a772/assets/trailer-en.mp4",
+    "assets/photo-en.jpg",
+    "assets/video-en.jpg",
+    "assets/upload-en.jpg",
+    "assets/relay-en.jpg"
+  ],
   "translations": {
     "it": {
       "name": "Foto e video istantanei",
-      "description": "Scatta una foto o registra un video con la fotocamera dal composer di Paseo, poi mandalo all'agente o allegalo al messaggio.",
-      "media": ["https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@ae0b7f3e57935b9f275d5ffafc16a4254a7b8095/assets/trailer-en.mp4", "assets/photo-it.jpg", "assets/video-it.jpg"]
+      "description": "Scatta foto, registra video o carica più file insieme dal composer di Paseo, dal browser e dal telefono, e passali al tuo agente.",
+      "media": [
+        "https://cdn.jsdelivr.net/gh/themattvision/paseo-scatta-foto@3535d36f14e96353c8c5d17ee8a0f5f86859a772/assets/trailer-en.mp4",
+        "assets/photo-it.jpg",
+        "assets/video-it.jpg",
+        "assets/upload-en.jpg",
+        "assets/relay-en.jpg"
+      ]
     }
   },
   "requirements": {
