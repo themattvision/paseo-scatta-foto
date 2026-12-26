@@ -76,7 +76,7 @@ export function ImpostazioniPonte({ theme }: PluginSurfaceProps) {
           <SettingsInput
             label={t("ponteIndirizzo")}
             hint={t("ponteIndirizzoNota")}
-            placeholder="paseo-upload-relay.example.workers.dev"
+            placeholder="your-relay.workers.dev"
             error={esito && esito in ERRORI ? t(ERRORI[esito as keyof typeof ERRORI]) : undefined}
             onChangeText={setIndirizzo}
           />
