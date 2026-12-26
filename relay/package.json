@@ -1,0 +1,18 @@
+{
+  "name": "paseo-upload-relay",
+  "private": true,
+  "description": "Optional relay for the Paseo plugin Instant Photo & Video Uploader",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "RELAY_SECRET": {
+        "description": "The key shown in Paseo, under Settings, Plugins, Instant Photo & Video Uploader. Copy it from there and paste it here."
+      }
+    }
+  }
+}

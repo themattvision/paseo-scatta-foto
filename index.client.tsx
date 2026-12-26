@@ -10,6 +10,7 @@ import { ActivityIndicator, Platform, View } from "react-native";
 import { Avviso } from "./client/carica";
 import * as corse from "./client/corse";
 import { fotocameraNativa, scattaNativo, scegliNativo } from "./client/nativo";
+import { ImpostazioniPonte } from "./client/ponte";
 import { type Chiave, testi } from "./client/testi";
 import { apriFotocamera, scegliDaWeb } from "./client/web";
 import { apriRpc, buttaRpc, caricaRpc, inviaRpc, ritiraRpc } from "./shared/scatto";
@@ -200,8 +201,15 @@ export default function contribute(client: PluginClientContext) {
     title: testi.message("pillola"),
     Component: Pulsanti,
   });
+  const togliPonte = client.addSettingsScreen({
+    id: "ponte",
+    title: testi.message("pillola"),
+    icon: "CloudUpload",
+    Component: ImpostazioniPonte,
+  });
   return () => {
     togli();
+    togliPonte();
     corse.fermaTutte();
   };
 }

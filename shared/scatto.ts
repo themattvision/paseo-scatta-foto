@@ -62,7 +62,7 @@ export const buttaRpc = defineRpc({
 export type Butta = z.infer<typeof buttaRpc.input>;
 
 // PASSAGGIO CIFRATO. Per caricare anche con l'app in secondo piano il telefono deve usare un indirizzo https:
-// cifra il file, lo lascia in pezzi su Scambio e il computer li ritira, li apre e li cancella. La chiave passa solo
+// cifra il file, lo lascia in pezzi su un ponte (server/ponte.ts) e il computer li ritira, li apre e li cancella. La chiave passa solo
 // da qui, dal collegamento cifrato di Paseo. Ogni pezzo è fatto di fette [12 byte di nonce][dati][16 di controllo],
 // AES-256-GCM, legate alla loro posizione nel file.
 export const FETTA = 1024 * 1024;
@@ -77,16 +77,28 @@ export function taglia(totale: number) {
   return pezzi;
 }
 
-// Apre un passaggio. Torna null se su questo computer Scambio non c'è, e si carica come prima.
+// Apre un passaggio. Torna null se su questo computer il ponte non c'è, e si carica come prima.
 export const apriRpc = defineRpc({
   name: "scatto.apri",
   input: z.object({ id, tipo, totale: z.number().int().positive().max(MASSIMO) }),
   output: z.object({ chiave: z.string(), indirizzi: z.array(z.string()) }).nullable(),
 });
 
-// Il pezzo `n` è su Scambio: il computer lo porta giù e lo mette al suo posto nel file.
+// Il pezzo `n` è sul ponte: il computer lo porta giù e lo mette al suo posto nel file.
 export const ritiraRpc = defineRpc({
   name: "scatto.ritira",
   input: z.object({ id, tipo, n: z.number().int().min(0) }),
   output: z.object({ path: z.string() }),
+});
+
+// Impostazioni del ponte.
+export const ponteRpc = defineRpc({
+  name: "scatto.ponte",
+  input: z.object({}),
+  output: z.object({ origin: z.string().nullable(), proprio: z.boolean(), chiave: z.string().nullable() }),
+});
+export const collegaRpc = defineRpc({
+  name: "scatto.collega",
+  input: z.object({ indirizzo: z.string().max(300) }),
+  output: z.object({ esito: z.enum(["ok", "scollegato", "indirizzo", "chiave", "assente"]) }),
 });
